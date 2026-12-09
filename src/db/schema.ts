@@ -135,3 +135,71 @@ export type Payment = typeof payments.$inferSelect;
 export type SchoolEvent = typeof events.$inferSelect;
 export type Activity = typeof activities.$inferSelect;
 export type Attendance = typeof attendance.$inferSelect;
+
+export const authUsers = pgTable(
+  "auth_users",
+  {
+    id: serial("id").primaryKey(),
+    email: varchar("email", { length: 160 }).notNull(),
+    name: varchar("name", { length: 120 }).notNull(),
+    passwordHash: text("password_hash").notNull(),
+    role: varchar("role", { length: 20 }).notNull().default("student"),
+    title: varchar("title", { length: 120 }).notNull().default(""),
+    avatarColor: varchar("avatar_color", { length: 24 }).notNull().default("violet"),
+    studentId: integer("student_id").references(() => students.id, { onDelete: "cascade" }),
+    status: varchar("status", { length: 20 }).notNull().default("active"),
+    lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("auth_users_email_idx").on(table.email)],
+);
+
+export const enrollments = pgTable(
+  "enrollments",
+  {
+    id: serial("id").primaryKey(),
+    studentId: integer("student_id")
+      .notNull()
+      .references(() => students.id, { onDelete: "cascade" }),
+    courseId: integer("course_id")
+      .notNull()
+      .references(() => courses.id, { onDelete: "cascade" }),
+    status: varchar("status", { length: 20 }).notNull().default("enrolled"),
+    enrolledAt: date("enrolled_at").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("enrollments_unique_idx").on(table.studentId, table.courseId)],
+);
+
+export const grades = pgTable(
+  "grades",
+  {
+    id: serial("id").primaryKey(),
+    studentId: integer("student_id")
+      .notNull()
+      .references(() => students.id, { onDelete: "cascade" }),
+    courseId: integer("course_id")
+      .notNull()
+      .references(() => courses.id, { onDelete: "cascade" }),
+    assignment: varchar("assignment", { length: 120 }).notNull(),
+    score: integer("score").notNull(),
+    maxScore: integer("max_score").notNull().default(100),
+    term: varchar("term", { length: 32 }).notNull().default("Term 1"),
+    feedback: text("feedback").notNull().default(""),
+    recordedBy: varchar("recorded_by", { length: 160 }).notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("grades_unique_idx").on(
+      table.studentId,
+      table.courseId,
+      table.assignment,
+      table.term,
+    ),
+  ],
+);
+
+export type AuthUser = typeof authUsers.$inferSelect;
+export type Enrollment = typeof enrollments.$inferSelect;
+export type Grade = typeof grades.$inferSelect;

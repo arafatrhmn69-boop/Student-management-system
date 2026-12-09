@@ -2,10 +2,13 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { courses } from "@/db/schema";
 import { logActivity } from "@/lib/data";
+import { authorize } from "@/lib/session";
 
 type Context = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: Request, { params }: Context) {
+  const { user, response } = await authorize(["admin"]);
+  if (!user) return response;
   try {
     const { id } = await params;
     const body = await request.json();
@@ -29,6 +32,8 @@ export async function PATCH(request: Request, { params }: Context) {
 }
 
 export async function DELETE(_request: Request, { params }: Context) {
+  const { user, response } = await authorize(["admin"]);
+  if (!user) return response;
   const { id } = await params;
   const [course] = await db.delete(courses).where(eq(courses.id, Number(id))).returning();
   if (!course) return Response.json({ error: "Course not found." }, { status: 404 });

@@ -2,12 +2,15 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { students } from "@/db/schema";
 import { logActivity } from "@/lib/data";
+import { authorize } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, { params }: Context) {
+  const { user, response } = await authorize(["admin","teacher"]);
+  if (!user) return response;
   const { id } = await params;
   const [student] = await db.select().from(students).where(eq(students.id, Number(id))).limit(1);
   if (!student) return Response.json({ error: "Student not found." }, { status: 404 });
@@ -15,6 +18,8 @@ export async function GET(_request: Request, { params }: Context) {
 }
 
 export async function PATCH(request: Request, { params }: Context) {
+  const { user, response } = await authorize(["admin"]);
+  if (!user) return response;
   try {
     const { id } = await params;
     const body = await request.json();
@@ -42,6 +47,8 @@ export async function PATCH(request: Request, { params }: Context) {
 }
 
 export async function DELETE(_request: Request, { params }: Context) {
+  const { user, response } = await authorize(["admin"]);
+  if (!user) return response;
   const { id } = await params;
   const [student] = await db.delete(students).where(eq(students.id, Number(id))).returning();
   if (!student) return Response.json({ error: "Student not found." }, { status: 404 });

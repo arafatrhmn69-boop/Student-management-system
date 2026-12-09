@@ -23,8 +23,16 @@ import {
   Wallet,
 } from "lucide-react";
 import type { DashboardData, PageKey } from "@/lib/types";
+import type { SessionUser } from "@/lib/roles";
 import { AttendanceDonut, EnrollmentChart, GradeBars, Sparkline } from "@/components/charts";
 import { Avatar, EmptyState, PageHeading, StatusBadge, formatCurrency, formatDate, timeAgo } from "@/components/ui";
+
+function greeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return "morning";
+  if (hour < 18) return "afternoon";
+  return "evening";
+}
 
 const activityIcons: Record<string, typeof Users> = {
   student: UserPlus,
@@ -35,11 +43,13 @@ const activityIcons: Record<string, typeof Users> = {
 };
 
 export function Overview({
+  user,
   data,
   onNavigate,
   onAddStudent,
   onExport,
 }: {
+  user: SessionUser;
   data: DashboardData;
   onNavigate: (page: PageKey) => void;
   onAddStudent: () => void;
@@ -57,7 +67,7 @@ export function Overview({
     <div className="page-content overview-page">
       <PageHeading
         eyebrow="Academic year 2026–2027"
-        title="Good morning, Alex"
+        title={`Good ${greeting()}, ${user.name.split(" ")[0]}`}
         description="Here’s what’s happening across your campus today."
         actions={<><button className="button button-secondary" onClick={onExport}><Download size={16} />Export report</button><button className="button button-primary" onClick={onAddStudent}><Plus size={17} />Add student</button></>}
       />
