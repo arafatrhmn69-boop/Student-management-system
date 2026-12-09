@@ -218,7 +218,7 @@ export function DashboardShell<K extends string>({
         <div className="sidebar-user">
           <Avatar name={user.name} color={user.avatarColor} />
           <div><strong>{user.name}</strong><span>{user.title || roleLabel(user.role)}</span></div>
-          <button onClick={() => setProfileOpen((value) => !value)} aria-label="Open profile menu"><ChevronDown size={15} /></button>
+          <button onClick={signOut} disabled={signingOut} aria-label="Sign out" title="Sign out"><LogOut size={15} /></button>
         </div>
       </aside>
 

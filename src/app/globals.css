@@ -91,7 +91,8 @@ input, select, textarea { outline: none; }
 .sidebar-user > div { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .sidebar-user strong { font-size: 11.5px; font-weight: 650; }
 .sidebar-user span { font-size: 10px; color: var(--muted); }
-.sidebar-user button { padding: 5px; background: transparent; color: var(--muted); }
+.sidebar-user button { padding: 5px; border-radius: 7px; background: transparent; color: var(--muted); transition: .18s; }
+.sidebar-user button:hover:not(:disabled) { color: #cf4a63; background: var(--rose-soft); }
 .sidebar-overlay { display: none; }
 
 .app-body { margin-left: 248px; min-width: 0; }
