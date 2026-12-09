@@ -2,22 +2,40 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { attendance, courses, students } from "@/db/schema";
 import { logActivity } from "@/lib/data";
+import { authorize } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  const { user, response } = await authorize(["admin","teacher"]);
+  if (!user) return response;
   const { searchParams } = new URL(request.url);
   const date = searchParams.get("date") || new Date().toISOString().slice(0, 10);
   const courseId = Number(searchParams.get("courseId"));
   const grade = searchParams.get("grade") || "";
   let selectedCourseId = courseId;
 
+  const ownedCourses =
+    user.role === "teacher"
+      ? (await db.select().from(courses)).filter(
+          (course) =>
+            course.instructorEmail.toLowerCase() === user.email.toLowerCase() ||
+            course.instructor.toLowerCase() === user.name.toLowerCase(),
+        )
+      : null;
+
   if (!selectedCourseId) {
-    const [firstCourse] = await db.select({ id: courses.id }).from(courses).orderBy(asc(courses.id)).limit(1);
+    const [firstCourse] = ownedCourses?.length
+      ? ownedCourses
+      : await db.select({ id: courses.id }).from(courses).orderBy(asc(courses.id)).limit(1);
     selectedCourseId = firstCourse?.id ?? 0;
   }
 
   if (!selectedCourseId) return Response.json({ data: [], date, courseId: 0 });
+
+  if (ownedCourses && !ownedCourses.some((course) => course.id === selectedCourseId)) {
+    return Response.json({ error: "You can only open the register for your own courses." }, { status: 403 });
+  }
 
   const filters = [eq(students.status, "active")];
   if (grade) filters.push(eq(students.grade, grade));
@@ -55,6 +73,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const { user, response } = await authorize(["admin","teacher"]);
+  if (!user) return response;
   try {
     const body = await request.json();
     const courseId = Number(body.courseId);
@@ -74,6 +94,19 @@ export async function POST(request: Request) {
         note: String(record.note ?? ""),
       }));
     if (!values.length) return Response.json({ error: "No valid attendance records provided." }, { status: 400 });
+
+    if (user.role === "teacher") {
+      const owned = await db.select().from(courses);
+      const allowed = owned.some(
+        (course) =>
+          course.id === courseId &&
+          (course.instructorEmail.toLowerCase() === user.email.toLowerCase() ||
+            course.instructor.toLowerCase() === user.name.toLowerCase()),
+      );
+      if (!allowed) {
+        return Response.json({ error: "You can only save attendance for your own courses." }, { status: 403 });
+      }
+    }
 
     await db.insert(attendance).values(values).onConflictDoUpdate({
       target: [attendance.studentId, attendance.courseId, attendance.attendanceDate],

@@ -1,6 +1,17 @@
-import { count } from "drizzle-orm";
+import { asc, count, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { activities, attendance, courses, events, payments, students } from "@/db/schema";
+import {
+  activities,
+  attendance,
+  authUsers,
+  courses,
+  enrollments,
+  events,
+  grades,
+  payments,
+  students,
+} from "@/db/schema";
+import { hashPassword } from "@/lib/password";
 
 const avatarColors = ["violet", "blue", "green", "amber", "rose", "cyan"];
 
@@ -65,8 +76,12 @@ const globalForSeed = globalThis as typeof globalThis & {
 };
 
 async function runSeed() {
-  const [existing] = await db.select({ value: count() }).from(students);
-  if ((existing?.value ?? 0) > 0) return;
+  const [existingStudents, existingCourses] = await Promise.all([
+    db.select({ value: count() }).from(students),
+    db.select({ value: count() }).from(courses),
+  ]);
+  // Only seed an empty database; a partly populated one is left untouched.
+  if ((existingStudents[0]?.value ?? 0) > 0 || (existingCourses[0]?.value ?? 0) > 0) return;
 
   const insertedCourses = await db
     .insert(courses)
@@ -120,14 +135,15 @@ async function runSeed() {
     .returning();
 
   const attendanceRows: (typeof attendance.$inferInsert)[] = [];
-  for (let dayOffset = 1; dayOffset <= 7; dayOffset += 1) {
+  for (let dayOffset = 1; dayOffset <= 24; dayOffset += 1) {
     const date = new Date();
     date.setDate(date.getDate() - dayOffset);
     if (date.getDay() === 0 || date.getDay() === 6) continue;
     insertedStudents.forEach((student, studentIndex) => {
       const course = insertedCourses[(studentIndex + dayOffset) % insertedCourses.length];
       const marker = (studentIndex * 3 + dayOffset) % 17;
-      const status = marker === 0 ? "absent" : marker < 4 ? "late" : "present";
+      const status =
+        marker === 0 ? "absent" : marker < 4 ? "late" : marker === 4 ? "excused" : "present";
       attendanceRows.push({
         studentId: student.id,
         courseId: course.id,
@@ -198,6 +214,50 @@ async function runSeed() {
     },
   ]);
 
+  // Link every student with a spread of enrollments across the curriculum.
+  const enrollmentRows: (typeof enrollments.$inferInsert)[] = [];
+  insertedStudents.forEach((student, studentIndex) => {
+    const courseTotal = 4 + (studentIndex % 3);
+    for (let step = 0; step < courseTotal; step += 1) {
+      const course = insertedCourses[(studentIndex * 2 + step * 3) % insertedCourses.length];
+      enrollmentRows.push({
+        studentId: student.id,
+        courseId: course.id,
+        status: "enrolled",
+        enrolledAt: student.enrollmentDate,
+      });
+    }
+  });
+  const uniqueEnrollments = Array.from(
+    new Map(enrollmentRows.map((row) => [`${row.studentId}:${row.courseId}`, row])).values(),
+  );
+  await db.insert(enrollments).values(uniqueEnrollments);
+
+  // Recorded grades for each enrollment so teachers and students have real data.
+  const assignments = [
+    ["Midterm exam", 100],
+    ["Research project", 100],
+    ["Class participation", 50],
+  ] as const;
+  const gradeRows: (typeof grades.$inferInsert)[] = [];
+  uniqueEnrollments.forEach((enrollment, index) => {
+    assignments.forEach(([assignment, maxScore], assignmentIndex) => {
+      const spread = (index * 7 + assignmentIndex * 11) % 40;
+      const percentage = 62 + spread;
+      gradeRows.push({
+        studentId: enrollment.studentId,
+        courseId: enrollment.courseId,
+        assignment,
+        maxScore,
+        score: Math.round((percentage / 100) * maxScore),
+        term: "Term 1",
+        feedback: "",
+        recordedBy: insertedCourses.find((course) => course.id === enrollment.courseId)?.instructor ?? "",
+      });
+    });
+  });
+  await db.insert(grades).values(gradeRows);
+
   await db.insert(activities).values([
     { type: "student", title: "New student enrolled", description: "Grace King was enrolled in Grade 9, Section A.", createdAt: new Date(Date.now() - 12 * 60 * 1000) },
     { type: "payment", title: "Fee payment received", description: "Olivia Rhye completed a $1,800 tuition payment.", createdAt: new Date(Date.now() - 48 * 60 * 1000) },
@@ -207,9 +267,131 @@ async function runSeed() {
   ]);
 }
 
+/**
+ * Keeps sign-in working for databases seeded before authentication existed:
+ * demo accounts (and their enrollments/grades) are provisioned on demand.
+ */
+async function ensureAuthAccounts() {
+  const accounts = await db.select().from(authUsers);
+  const hasDemoLogins = ["admin@northstar.edu", "teacher@northstar.edu", "student@northstar.edu"].every(
+    (email) => accounts.some((account) => account.email === email),
+  );
+  if (hasDemoLogins) return;
+
+  const existingStudents = await db.select().from(students).orderBy(asc(students.id));
+  if (!existingStudents.length) return;
+
+  const courseRows = await db.select().from(courses).orderBy(asc(courses.id));
+  const [alreadyEnrolled, alreadyGraded] = await Promise.all([
+    db.select({ value: count() }).from(enrollments),
+    db.select({ value: count() }).from(grades),
+  ]);
+
+  if ((alreadyEnrolled[0]?.value ?? 0) === 0) {
+    const enrollmentRows: (typeof enrollments.$inferInsert)[] = [];
+    existingStudents.forEach((student, studentIndex) => {
+      const courseTotal = 4 + (studentIndex % 3);
+      for (let step = 0; step < courseTotal; step += 1) {
+        const course = courseRows[(studentIndex * 2 + step * 3) % Math.max(1, courseRows.length)];
+        if (!course) return;
+        enrollmentRows.push({
+          studentId: student.id,
+          courseId: course.id,
+          status: "enrolled",
+          enrolledAt: student.enrollmentDate,
+        });
+      }
+    });
+    const unique = Array.from(
+      new Map(enrollmentRows.map((row) => [`${row.studentId}:${row.courseId}`, row])).values(),
+    );
+    if (unique.length) await db.insert(enrollments).values(unique);
+  }
+
+  if ((alreadyGraded[0]?.value ?? 0) === 0 && courseRows.length) {
+    const links = await db.select().from(enrollments);
+    const gradeRows: (typeof grades.$inferInsert)[] = [];
+    links.forEach((link, index) => {
+      [
+        ["Midterm exam", 100],
+        ["Research project", 100],
+        ["Class participation", 50],
+      ].forEach(([assignment, maxScore], assignmentIndex) => {
+        gradeRows.push({
+          studentId: link.studentId,
+          courseId: link.courseId,
+          assignment: String(assignment),
+          maxScore: Number(maxScore),
+          score: Math.round(((62 + ((index * 7 + assignmentIndex * 11) % 40)) / 100) * Number(maxScore)),
+          term: "Term 1",
+          recordedBy: courseRows.find((course) => course.id === link.courseId)?.instructor ?? "",
+        });
+      });
+    });
+    if (gradeRows.length) await db.insert(grades).values(gradeRows);
+  }
+
+  const [adminHash, teacherHash, studentHash] = await Promise.all([
+    hashPassword("admin123"),
+    hashPassword("teacher123"),
+    hashPassword("student123"),
+  ]);
+  const present = new Set(accounts.map((account) => account.email));
+  const roster = existingStudents.slice(0, 6).map((student, index) => ({
+    // The first student gets the friendly demo login shown on the sign-in screen.
+    email: index === 0 ? "student@northstar.edu" : student.email,
+    name: `${student.firstName} ${student.lastName}`,
+    passwordHash: studentHash,
+    role: "student",
+    title: `${student.grade} · Section ${student.section}`,
+    avatarColor: student.avatarColor,
+    studentId: student.id,
+    status: "active",
+  }));
+
+  const candidates = [
+    {
+      email: "admin@northstar.edu",
+      name: "Alex Morgan",
+      passwordHash: adminHash,
+      role: "admin",
+      title: "School Administrator",
+      avatarColor: "violet",
+      status: "active",
+    },
+    {
+      email: "teacher@northstar.edu",
+      name: "Dr. Sarah Mitchell",
+      passwordHash: teacherHash,
+      role: "teacher",
+      title: "Mathematics Faculty",
+      avatarColor: "blue",
+      status: "active",
+    },
+    ...roster,
+  ].filter((account) => !present.has(account.email));
+
+  // The student demo address may already exist under the student's own email.
+  if (!candidates.some((account) => account.email === "student@northstar.edu") && roster[0]) {
+    const clash = accounts.find((account) => account.role === "student");
+    if (clash && clash.studentId) {
+      await db.update(authUsers).set({ email: "student@northstar.edu" }).where(eq(authUsers.id, clash.id));
+    } else {
+      candidates.push(roster[0]);
+    }
+  }
+
+  if (candidates.length) {
+    await db.insert(authUsers).values(candidates).onConflictDoNothing();
+  }
+}
+
 export async function ensureSeed() {
   if (!globalForSeed.__northstarSeedPromise) {
-    globalForSeed.__northstarSeedPromise = runSeed().catch((error) => {
+    globalForSeed.__northstarSeedPromise = (async () => {
+      await runSeed();
+      await ensureAuthAccounts();
+    })().catch((error) => {
       globalForSeed.__northstarSeedPromise = undefined;
       throw error;
     });

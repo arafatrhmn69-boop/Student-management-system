@@ -1,16 +1,21 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { schoolSettings } from "@/db/schema";
+import { authorize } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const { user, response } = await authorize(["admin","teacher","student"]);
+  if (!user) return response;
   let [settings] = await db.select().from(schoolSettings).where(eq(schoolSettings.id, 1)).limit(1);
   if (!settings) [settings] = await db.insert(schoolSettings).values({ id: 1 }).returning();
   return Response.json(settings);
 }
 
 export async function PATCH(request: Request) {
+  const { user, response } = await authorize(["admin"]);
+  if (!user) return response;
   try {
     const body = await request.json();
     const updates: Record<string, unknown> = { updatedAt: new Date() };

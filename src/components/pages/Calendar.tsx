@@ -7,7 +7,15 @@ import { EmptyState, Modal, PageHeading, Spinner, formatDate } from "@/component
 
 const emptyEvent = { title: "", description: "", eventDate: new Date().toISOString().slice(0, 10), startTime: "09:00", endTime: "10:00", location: "", category: "Academic", color: "violet" };
 
-export function CalendarPage({ onChanged, notify }: { onChanged: () => Promise<void>; notify: (message: string, type?: "success" | "error") => void }) {
+export function CalendarPage({
+  onChanged,
+  notify,
+  readOnly = false,
+}: {
+  onChanged: () => Promise<void>;
+  notify: (message: string, type?: "success" | "error") => void;
+  readOnly?: boolean;
+}) {
   const [events, setEvents] = useState<EventData[]>([]);
   const [loading, setLoading] = useState(true);
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
@@ -32,12 +40,21 @@ export function CalendarPage({ onChanged, notify }: { onChanged: () => Promise<v
   const eventsByDate = useMemo(() => events.reduce<Record<string, EventData[]>>((map, event) => { (map[event.eventDate] ??= []).push(event); return map; }, {}), [events]);
   const today = new Date().toISOString().slice(0, 10);
   const upcoming = events.filter((event) => event.eventDate >= today).slice(0, 5);
-  const openAdd = (date?: string) => { setEditing(null); setDefaultDate(date ?? new Date().toISOString().slice(0, 10)); setFormOpen(true); };
-  const openEdit = (event: EventData) => { setEditing(event); setFormOpen(true); };
+  const openAdd = (date?: string) => {
+    if (readOnly) return;
+    setEditing(null);
+    setDefaultDate(date ?? new Date().toISOString().slice(0, 10));
+    setFormOpen(true);
+  };
+  const openEdit = (event: EventData) => {
+    if (readOnly) return;
+    setEditing(event);
+    setFormOpen(true);
+  };
   const remove = async () => { if (!deleting) return; const response = await fetch(`/api/events/${deleting.id}`, { method: "DELETE" }); if (response.ok) { setDeleting(null); await load(); await onChanged(); notify("Event deleted."); } };
 
   return <div className="page-content">
-    <PageHeading eyebrow="Campus planning" title="Calendar" description="Coordinate academic events, meetings, sports, and cultural activities." actions={<button className="button button-primary" onClick={() => openAdd()}><Plus size={17} />Add event</button>} />
+    <PageHeading eyebrow="Campus planning" title="Calendar" description="Coordinate academic events, meetings, sports, and cultural activities." actions={readOnly ? undefined : <button className="button button-primary" onClick={() => openAdd()}><Plus size={17} />Add event</button>} />
     <div className="calendar-layout">
       <section className="panel calendar-panel">
         <div className="calendar-header"><div><h2>{month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</h2><p>{events.filter((event) => { const date = new Date(`${event.eventDate}T12:00:00`); return date.getMonth() === month.getMonth() && date.getFullYear() === month.getFullYear(); }).length} scheduled events</p></div><div className="calendar-nav"><button className="button button-secondary button-sm" onClick={() => setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}>Today</button><button className="icon-button" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ChevronLeft size={18} /></button><button className="icon-button" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ChevronRight size={18} /></button></div></div>
@@ -47,7 +64,7 @@ export function CalendarPage({ onChanged, notify }: { onChanged: () => Promise<v
           return <div key={key} className={`calendar-cell ${date.getMonth() !== month.getMonth() ? "outside-month" : ""} ${key === today ? "is-today" : ""}`} onDoubleClick={() => openAdd(key)}><div className="calendar-cell-top"><span>{date.getDate()}</span>{dayEvents.length > 0 && <small>{dayEvents.length}</small>}</div><div className="calendar-cell-events">{dayEvents.slice(0, 3).map((event) => <button key={event.id} className={`calendar-event event-${event.color}`} onClick={() => openEdit(event)}><i />{event.title}</button>)}{dayEvents.length > 3 && <span className="more-events">+{dayEvents.length - 3} more</span>}</div></div>;
         })}</div></>}
       </section>
-      <aside className="panel calendar-agenda"><div className="panel-header"><div><h2>Upcoming</h2><p>Next on your calendar</p></div><CalendarDays size={19} className="muted-icon" /></div><div className="agenda-list">{upcoming.length ? upcoming.map((event) => <button className="agenda-item" key={event.id} onClick={() => openEdit(event)}><span className={`agenda-date event-${event.color}`}><strong>{new Date(`${event.eventDate}T12:00:00`).getDate()}</strong><small>{new Date(`${event.eventDate}T12:00:00`).toLocaleDateString("en-US", { month: "short" })}</small></span><span><strong>{event.title}</strong><small><Clock3 size={12} />{event.startTime} – {event.endTime}</small><small><MapPin size={12} />{event.location}</small></span></button>) : <EmptyState icon={<CalendarDays size={24} />} title="Nothing scheduled" description="Add your next campus event." />}</div><button className="panel-link" onClick={() => openAdd()}>Create an event<Plus size={15} /></button></aside>
+      <aside className="panel calendar-agenda"><div className="panel-header"><div><h2>Upcoming</h2><p>Next on your calendar</p></div><CalendarDays size={19} className="muted-icon" /></div><div className="agenda-list">{upcoming.length ? upcoming.map((event) => <button className="agenda-item" key={event.id} onClick={() => openEdit(event)}><span className={`agenda-date event-${event.color}`}><strong>{new Date(`${event.eventDate}T12:00:00`).getDate()}</strong><small>{new Date(`${event.eventDate}T12:00:00`).toLocaleDateString("en-US", { month: "short" })}</small></span><span><strong>{event.title}</strong><small><Clock3 size={12} />{event.startTime} – {event.endTime}</small><small><MapPin size={12} />{event.location}</small></span></button>) : <EmptyState icon={<CalendarDays size={24} />} title="Nothing scheduled" description="Add your next campus event." />}</div>{!readOnly && <button className="panel-link" onClick={() => openAdd()}>Create an event<Plus size={15} /></button>}</aside>
     </div>
     <EventFormModal open={formOpen} event={editing} defaultDate={defaultDate} onClose={() => setFormOpen(false)} onSaved={async () => { setFormOpen(false); await load(); await onChanged(); notify(editing ? "Event updated." : "Event created."); }} />
     <Modal open={Boolean(deleting)} onClose={() => setDeleting(null)} title="Delete event?" description="This event will be removed from the school calendar."><div className="modal-body"><p className="confirm-copy">Are you sure you want to delete <strong>{deleting?.title}</strong>?</p></div><div className="modal-footer"><button className="button button-secondary" onClick={() => setDeleting(null)}>Cancel</button><button className="button button-danger" onClick={remove}>Delete event</button></div></Modal>

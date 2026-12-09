@@ -18,7 +18,21 @@ type AttendanceRecord = {
   note: string;
 };
 
-export function AttendancePage({ onChanged, notify }: { onChanged: () => Promise<void>; notify: (message: string, type?: "success" | "error") => void }) {
+export function AttendancePage({
+  onChanged,
+  notify,
+  allowedCourseIds,
+  eyebrow = "Daily classroom register",
+  title = "Attendance",
+  description = "Record and monitor student attendance across every course.",
+}: {
+  onChanged: () => Promise<void>;
+  notify: (message: string, type?: "success" | "error") => void;
+  allowedCourseIds?: number[];
+  eyebrow?: string;
+  title?: string;
+  description?: string;
+}) {
   const [courses, setCourses] = useState<CourseData[]>([]);
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [courseId, setCourseId] = useState("");
@@ -30,11 +44,16 @@ export function AttendancePage({ onChanged, notify }: { onChanged: () => Promise
   const [search, setSearch] = useState("");
 
   useEffect(() => {
-    fetch("/api/courses").then((response) => response.json()).then((result) => {
-      setCourses(result.data ?? []);
-      if (result.data?.length) setCourseId(String(result.data[0].id));
-    });
-  }, []);
+    fetch("/api/courses")
+      .then((response) => response.json())
+      .then((result) => {
+        const available = (result.data ?? []).filter(
+          (course: CourseData) => !allowedCourseIds || allowedCourseIds.includes(course.id),
+        );
+        setCourses(available);
+        if (available.length) setCourseId(String(available[0].id));
+      });
+  }, [allowedCourseIds]);
 
   const load = useCallback(async () => {
     if (!courseId) return;
@@ -78,7 +97,7 @@ export function AttendancePage({ onChanged, notify }: { onChanged: () => Promise
   };
 
   return <div className="page-content">
-    <PageHeading eyebrow="Daily classroom register" title="Attendance" description="Record and monitor student attendance across every course." actions={<button className="button button-primary" onClick={save} disabled={saving || !dirty || !records.length}><Save size={16} />{saving ? "Saving…" : dirty ? "Save attendance" : "All changes saved"}</button>} />
+    <PageHeading eyebrow={eyebrow} title={title} description={description} actions={<button className="button button-primary" onClick={save} disabled={saving || !dirty || !records.length}><Save size={16} />{saving ? "Saving…" : dirty ? "Save attendance" : "All changes saved"}</button>} />
     <section className="attendance-stat-grid">
       <article className="attendance-stat stat-present"><span><Check size={19} /></span><div><small>Present</small><strong>{counts.present}</strong></div><em>{records.length ? Math.round((counts.present / records.length) * 100) : 0}%</em></article>
       <article className="attendance-stat stat-late"><span><Clock3 size={19} /></span><div><small>Late</small><strong>{counts.late}</strong></div><em>{records.length ? Math.round((counts.late / records.length) * 100) : 0}%</em></article>

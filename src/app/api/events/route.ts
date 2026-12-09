@@ -2,10 +2,13 @@ import { asc, gte } from "drizzle-orm";
 import { db } from "@/db";
 import { events } from "@/db/schema";
 import { logActivity } from "@/lib/data";
+import { authorize } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  const { user, response } = await authorize(["admin","teacher","student"]);
+  if (!user) return response;
   const { searchParams } = new URL(request.url);
   const upcoming = searchParams.get("upcoming");
   const today = new Date().toISOString().slice(0, 10);
@@ -14,6 +17,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const { user, response } = await authorize(["admin"]);
+  if (!user) return response;
   try {
     const body = await request.json();
     const title = String(body.title ?? "").trim();

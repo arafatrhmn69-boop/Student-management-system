@@ -2,10 +2,13 @@ import { and, asc, count, eq, ilike, or } from "drizzle-orm";
 import { db } from "@/db";
 import { courses } from "@/db/schema";
 import { logActivity } from "@/lib/data";
+import { authorize } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  const { user, response } = await authorize(["admin","teacher","student"]);
+  if (!user) return response;
   const { searchParams } = new URL(request.url);
   const search = searchParams.get("search")?.trim() ?? "";
   const status = searchParams.get("status") ?? "";
@@ -18,6 +21,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const { user, response } = await authorize(["admin"]);
+  if (!user) return response;
   try {
     const body = await request.json();
     const name = String(body.name ?? "").trim();
