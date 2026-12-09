@@ -76,8 +76,12 @@ const globalForSeed = globalThis as typeof globalThis & {
 };
 
 async function runSeed() {
-  const [existing] = await db.select({ value: count() }).from(students);
-  if ((existing?.value ?? 0) > 0) return;
+  const [existingStudents, existingCourses] = await Promise.all([
+    db.select({ value: count() }).from(students),
+    db.select({ value: count() }).from(courses),
+  ]);
+  // Only seed an empty database; a partly populated one is left untouched.
+  if ((existingStudents[0]?.value ?? 0) > 0 || (existingCourses[0]?.value ?? 0) > 0) return;
 
   const insertedCourses = await db
     .insert(courses)
