@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { LoginScreen } from "@/components/auth/LoginScreen";
+import { GorgeousLoader } from "@/components/ui/GorgeousLoader";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 
 export default async function LoginPage() {
   return (
-    <Suspense fallback={<div className="auth-page" />}>
+    <Suspense fallback={<main className="gorgeous-app-shell"><GorgeousLoader /></main>}>
       <LoginScreen />
     </Suspense>
   );

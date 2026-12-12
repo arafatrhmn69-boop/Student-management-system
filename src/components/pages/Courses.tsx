@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { BookOpen, CalendarClock, ChevronDown, Clock3, GraduationCap, MapPin, Pencil, Plus, Search, Trash2, UserRound, Users, X } from "lucide-react";
 import type { CourseData } from "@/lib/types";
-import { EmptyState, Modal, PageHeading, Spinner, StatusBadge } from "@/components/ui";
+import { EmptyState, Modal, PageHeading, StatusBadge } from "@/components/ui";
+import { GorgeousLoader } from "@/components/ui/GorgeousLoader";
 
 const emptyCourse = { name: "", code: "", instructor: "", instructorEmail: "", color: "violet", credits: "3", schedule: "", room: "", capacity: "40", status: "active", description: "" };
 
@@ -60,7 +61,7 @@ export function CoursesPage({ onChanged, notify }: { onChanged: () => Promise<vo
     </section>
     <div className="section-toolbar"><div className="search-field"><Search size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search courses, codes, or instructors…" />{search && <button onClick={() => setSearch("")}><X size={14} /></button>}</div><div className="filter-select"><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">All courses</option><option value="active">Active</option><option value="inactive">Inactive</option></select><ChevronDown size={13} /></div></div>
     {error && <div className="inline-error">{error}</div>}
-    {loading ? <Spinner label="Loading courses" /> : courses.length === 0 ? <div className="panel"><EmptyState icon={<BookOpen size={26} />} title="No courses found" description="Create a course or adjust your search filters." action={<button className="button button-primary" onClick={openAdd}><Plus size={16} />Add course</button>} /></div> : <section className="course-grid">{courses.map((course) => {
+    {loading ? <GorgeousLoader /> : courses.length === 0 ? <div className="panel"><EmptyState icon={<BookOpen size={26} />} title="No courses found" description="Create a course or adjust your search filters." action={<button className="button button-primary" onClick={openAdd}><Plus size={16} />Add course</button>} /></div> : <section className="course-grid">{courses.map((course) => {
       const percentage = course.capacity ? Math.min(100, Math.round((course.enrolled / course.capacity) * 100)) : 0;
       return <article className={`course-card course-${course.color}`} key={course.id}>
         <div className="course-color-bar" />

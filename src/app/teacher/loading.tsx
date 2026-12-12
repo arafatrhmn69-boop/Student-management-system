@@ -1,5 +1,5 @@
-import { Spinner } from "@/components/ui";
+import { GorgeousLoader } from "@/components/ui/GorgeousLoader";
 
 export default function Loading() {
-  return <main className="page-content" aria-live="polite"><Spinner label="Loading dashboard" /></main>;
+  return <main className="gorgeous-app-shell" aria-live="polite"><GorgeousLoader /></main>;
 }

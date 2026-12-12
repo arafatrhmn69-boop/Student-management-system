@@ -2,7 +2,8 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { Bell, Building2, Check, GraduationCap, Mail, Save, ShieldCheck, SlidersHorizontal } from "lucide-react";
-import { PageHeading, Spinner } from "@/components/ui";
+import { PageHeading } from "@/components/ui";
+import { GorgeousLoader } from "@/components/ui/GorgeousLoader";
 
 type SettingsData = {
   id: number; schoolName: string; email: string; phone: string; address: string; academicYear: string;
@@ -25,7 +26,7 @@ export function SettingsPage({ notify }: { notify: (message: string, type?: "suc
     catch (err) { notify(err instanceof Error ? err.message : "Unable to save settings.", "error"); }
     finally { setSaving(false); }
   };
-  if (loading) return <div className="page-content"><Spinner label="Loading settings" /></div>;
+  if (loading) return <div className="page-content"><GorgeousLoader /></div>;
 
   return <div className="page-content">
     <PageHeading eyebrow="Workspace preferences" title="Settings" description="Configure your school profile, academic rules, and notification preferences." />

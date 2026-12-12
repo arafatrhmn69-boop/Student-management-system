@@ -17,7 +17,8 @@ import {
 } from "lucide-react";
 import type { CourseData } from "@/lib/types";
 import type { SessionUser } from "@/lib/roles";
-import { Avatar, EmptyState, Modal, PageHeading, Spinner } from "@/components/ui";
+import { Avatar, EmptyState, Modal, PageHeading } from "@/components/ui";
+import { GorgeousLoader } from "@/components/ui/GorgeousLoader";
 
 type GradeEntry = {
   id: number;
@@ -191,7 +192,7 @@ export function GradebookPage({
       {error && <div className="inline-error inline-error-flush">{error}</div>}
 
       {loading ? (
-        <div className="panel"><Spinner label="Loading gradebook" /></div>
+        <div className="panel"><GorgeousLoader compact /></div>
       ) : !data || courses.length === 0 ? (
         <div className="panel"><EmptyState icon={<BookOpen size={26} />} title="No courses assigned" description="Ask an administrator to assign a course to your teaching account." /></div>
       ) : rows.length === 0 ? (

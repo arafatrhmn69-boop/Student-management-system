@@ -1,5 +1,5 @@
-import { Spinner } from "@/components/ui";
+import { GorgeousLoader } from "@/components/ui/GorgeousLoader";
 
 export default function LoginLoading() {
-  return <main className="auth-page" aria-live="polite"><Spinner label="Loading sign in" /></main>;
+  return <main className="gorgeous-app-shell" aria-live="polite"><GorgeousLoader /></main>;
 }
