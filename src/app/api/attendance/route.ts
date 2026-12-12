@@ -3,16 +3,17 @@ import { db } from "@/db";
 import { attendance, courses, students } from "@/db/schema";
 import { logActivity } from "@/lib/data";
 import { authorize } from "@/lib/session";
+import { attendanceQuerySchema, attendanceCreateSchema, queryObject, readJson, validationError } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   const { user, response } = await authorize(["admin","teacher"]);
   if (!user) return response;
-  const { searchParams } = new URL(request.url);
-  const date = searchParams.get("date") || new Date().toISOString().slice(0, 10);
-  const courseId = Number(searchParams.get("courseId"));
-  const grade = searchParams.get("grade") || "";
+  const parsedQuery = attendanceQuerySchema.safeParse(queryObject(request.url));
+  if (!parsedQuery.success) return validationError(parsedQuery.error);
+  const { date = new Date().toISOString().slice(0, 10), courseId: requestedCourseId, grade } = parsedQuery.data;
+  const courseId = Number(requestedCourseId || 0);
   let selectedCourseId = courseId;
 
   const ownedCourses =
@@ -76,24 +77,10 @@ export async function POST(request: Request) {
   const { user, response } = await authorize(["admin","teacher"]);
   if (!user) return response;
   try {
-    const body = await request.json();
-    const courseId = Number(body.courseId);
-    const attendanceDate = String(body.date ?? "");
-    const records: { studentId?: number; status?: string; note?: string }[] = Array.isArray(body.records) ? body.records : [];
-    if (!courseId || !attendanceDate || records.length === 0) {
-      return Response.json({ error: "Course, date, and attendance records are required." }, { status: 400 });
-    }
-    const validStatuses = new Set(["present", "late", "absent", "excused"]);
-    const values = records
-      .filter((record) => Number(record.studentId) > 0 && validStatuses.has(String(record.status)))
-      .map((record) => ({
-        studentId: Number(record.studentId),
-        courseId,
-        attendanceDate,
-        status: String(record.status),
-        note: String(record.note ?? ""),
-      }));
-    if (!values.length) return Response.json({ error: "No valid attendance records provided." }, { status: 400 });
+    const parsed = attendanceCreateSchema.safeParse(await readJson(request));
+    if (!parsed.success) return validationError(parsed.error);
+    const { courseId, date: attendanceDate, records } = parsed.data;
+    const values = records.map((record) => ({ ...record, courseId, attendanceDate }));
 
     if (user.role === "teacher") {
       const owned = await db.select().from(courses);

@@ -3,26 +3,18 @@ import { db } from "@/db";
 import { authUsers } from "@/db/schema";
 import { verifyPassword } from "@/lib/password";
 import { ensureSeed } from "@/db/seed";
-import { isRole, roleLabel, type Role } from "@/lib/roles";
+import { isRole, roleLabel } from "@/lib/roles";
 import { startSession } from "@/lib/session";
+import { loginSchema, readJson, validationError } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  let body: { email?: unknown; password?: unknown; role?: unknown };
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json({ error: "Invalid request." }, { status: 400 });
-  }
-
-  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-  const password = typeof body.password === "string" ? body.password : "";
-  const requestedRole: Role | null = isRole(body.role) ? body.role : null;
-
-  if (!email || !password) {
-    return Response.json({ error: "Enter your email and password to continue." }, { status: 400 });
-  }
+  let rawBody: unknown;
+  try { rawBody = await readJson(request); } catch { return Response.json({ error: "Invalid request." }, { status: 400 }); }
+  const parsed = loginSchema.safeParse(rawBody);
+  if (!parsed.success) return validationError(parsed.error);
+  const { email, password, role: requestedRole } = parsed.data;
 
   try {
     await ensureSeed();

@@ -3,15 +3,16 @@ import { db } from "@/db";
 import { payments, students } from "@/db/schema";
 import { logActivity } from "@/lib/data";
 import { authorize } from "@/lib/session";
+import { paymentsQuerySchema, paymentCreateSchema, queryObject, readJson, validationError } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   const { user, response } = await authorize(["admin"]);
   if (!user) return response;
-  const { searchParams } = new URL(request.url);
-  const search = searchParams.get("search")?.trim() ?? "";
-  const status = searchParams.get("status") ?? "";
+  const parsedQuery = paymentsQuerySchema.safeParse(queryObject(request.url));
+  if (!parsedQuery.success) return validationError(parsedQuery.error);
+  const { search, status } = parsedQuery.data;
   const filters = [];
   if (search) filters.push(or(ilike(students.firstName, `%${search}%`), ilike(students.lastName, `%${search}%`), ilike(payments.reference, `%${search}%`)));
   if (status) filters.push(eq(payments.status, status));
@@ -43,13 +44,10 @@ export async function POST(request: Request) {
   const { user, response } = await authorize(["admin"]);
   if (!user) return response;
   try {
-    const body = await request.json();
-    const studentId = Number(body.studentId);
-    const amount = Number(body.amount);
-    const method = String(body.method ?? "").trim();
-    if (!studentId || !Number.isFinite(amount) || amount <= 0 || !method) {
-      return Response.json({ error: "Student, amount, and payment method are required." }, { status: 400 });
-    }
+    const parsed = paymentCreateSchema.safeParse(await readJson(request));
+    if (!parsed.success) return validationError(parsed.error);
+    const body = parsed.data;
+    const { studentId, amount, method } = body;
 
     const result = await db.transaction(async (tx) => {
       const [student] = await tx.select().from(students).where(eq(students.id, studentId)).limit(1);
@@ -62,9 +60,9 @@ export async function POST(request: Request) {
         amount: appliedAmount,
         method,
         status: appliedAmount === remaining ? "paid" : "partial",
-        reference: String(body.reference ?? "").trim() || `PAY-${Date.now().toString().slice(-8)}`,
-        paidAt: String(body.paidAt ?? new Date().toISOString().slice(0, 10)),
-        description: String(body.description ?? "").trim() || "Tuition fee payment",
+        reference: body.reference || `PAY-${Date.now().toString().slice(-8)}`,
+        paidAt: body.paidAt ?? new Date().toISOString().slice(0, 10),
+        description: body.description,
       }).returning();
       await tx.update(students).set({ paidFees: student.paidFees + appliedAmount }).where(eq(students.id, studentId));
       return { payment, student };
