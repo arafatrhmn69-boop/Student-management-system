@@ -85,8 +85,8 @@ export function TeacherApp({
 
   const search: ShellSearch = {
     placeholder: "Search your students…",
-    onSearch: async (term) => {
-      const response = await fetch(`/api/students?search=${encodeURIComponent(term)}&limit=5`);
+    onSearch: async (term, signal) => {
+      const response = await fetch(`/api/students?search=${encodeURIComponent(term)}&limit=5`, { signal });
       const result = await response.json();
       return (result.data ?? []) as StudentData[];
     },

@@ -38,6 +38,7 @@ export function StudentsPage({
   onDelete,
   onBulkDelete,
   onExport,
+  notify,
 }: {
   dashboard: DashboardData;
   onAdd: () => void;
@@ -46,6 +47,7 @@ export function StudentsPage({
   onDelete: (student: StudentData) => void;
   onBulkDelete: (ids: number[]) => Promise<void>;
   onExport: () => void;
+  notify: (message: string, type?: "success" | "error") => void;
 }) {
   const [students, setStudents] = useState<StudentData[]>([]);
   const [total, setTotal] = useState(0);
@@ -56,6 +58,7 @@ export function StudentsPage({
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<number[]>([]);
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -77,13 +80,15 @@ export function StudentsPage({
         setSelected([]);
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") return;
-        setError(err instanceof Error ? err.message : "Unable to load students.");
+        const message = err instanceof Error ? err.message : "Unable to load students.";
+        setError(message);
+        notify(message, "error");
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
     }, search ? 280 : 0);
     return () => { controller.abort(); window.clearTimeout(timeout); };
-  }, [search, grade, status, page]);
+  }, [search, grade, status, page, notify]);
 
   const allSelected = students.length > 0 && students.every((student) => selected.includes(student.id));
   const toggleAll = () => setSelected(allSelected ? [] : students.map((student) => student.id));
@@ -110,7 +115,7 @@ export function StudentsPage({
           <div className="toolbar-left"><div className="search-field"><Search size={17} /><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search students…" aria-label="Search students" />{search && <button onClick={() => setSearch("")} aria-label="Clear search"><X size={14} /></button>}</div><div className="filter-select"><Filter size={15} /><select value={grade} onChange={(event) => { setGrade(event.target.value); setPage(1); }} aria-label="Filter by grade"><option value="">All grades</option>{["Grade 9", "Grade 10", "Grade 11", "Grade 12"].map((item) => <option key={item}>{item}</option>)}</select><ChevronDown size={13} /></div><div className="filter-select"><select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} aria-label="Filter by status"><option value="">All status</option><option value="active">Active</option><option value="inactive">Inactive</option></select><ChevronDown size={13} /></div></div>
           <span className="result-count">{total} student{total === 1 ? "" : "s"}</span>
         </div>
-        {selected.length > 0 && <div className="bulk-bar"><span><Check size={15} />{selected.length} selected</span><button onClick={async () => { await onBulkDelete(selected); setSelected([]); }}><Trash2 size={14} />Delete selected</button><button onClick={() => setSelected([])}>Clear</button></div>}
+        {selected.length > 0 && <div className="bulk-bar"><span><Check size={15} />{selected.length} selected</span><button onClick={() => setConfirmBulkDelete(true)}><Trash2 size={14} />Delete selected</button><button onClick={() => setSelected([])}>Clear</button></div>}
         {error && <div className="inline-error">{error}</div>}
         {loading ? <Spinner label="Loading students" /> : students.length === 0 ? <EmptyState icon={<Users size={26} />} title="No students found" description="Try adjusting your filters or add a new student." action={<button className="button button-secondary" onClick={resetFilters}>Clear filters</button>} /> : (
           <div className="table-scroll">
@@ -133,11 +138,15 @@ export function StudentsPage({
         )}
         <div className="table-footer"><span>Showing {students.length ? (page - 1) * 8 + 1 : 0}–{Math.min(page * 8, total)} of {total}</span><div className="pagination"><button disabled={page === 1} onClick={() => setPage((value) => value - 1)} aria-label="Previous page"><ArrowLeft size={15} /></button>{Array.from({ length: totalPages }, (_, index) => index + 1).slice(Math.max(0, page - 3), Math.max(5, page + 2)).map((item) => <button key={item} className={item === page ? "active" : ""} onClick={() => setPage(item)}>{item}</button>)}<button disabled={page === totalPages} onClick={() => setPage((value) => value + 1)} aria-label="Next page"><ArrowRight size={15} /></button></div></div>
       </section>
+      <Modal open={confirmBulkDelete} onClose={() => setConfirmBulkDelete(false)} title="Delete selected students?" description="This permanently removes the selected student records and related records.">
+        <div className="modal-body"><p className="confirm-copy">Delete <strong>{selected.length} students</strong>? This action cannot be undone.</p></div>
+        <div className="modal-footer"><button className="button button-secondary" onClick={() => setConfirmBulkDelete(false)}>Cancel</button><button className="button button-danger" onClick={async () => { await onBulkDelete(selected); setSelected([]); setConfirmBulkDelete(false); }}><Trash2 size={15} />Delete students</button></div>
+      </Modal>
     </div>
   );
 }
 
-export function StudentFormModal({ open, student, onClose, onSaved }: { open: boolean; student: StudentData | null; onClose: () => void; onSaved: (student: StudentData) => void }) {
+export function StudentFormModal({ open, student, onClose, onSaved, notify }: { open: boolean; student: StudentData | null; onClose: () => void; onSaved: (student: StudentData) => void; notify: (message: string, type?: "success" | "error") => void }) {
   const [form, setForm] = useState({ ...emptyForm });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -164,7 +173,7 @@ export function StudentFormModal({ open, student, onClose, onSaved }: { open: bo
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to save student.");
       onSaved(result);
-    } catch (err) { setError(err instanceof Error ? err.message : "Unable to save student."); }
+    } catch (err) { const message = err instanceof Error ? err.message : "Unable to save student."; setError(message); notify(message, "error"); }
     finally { setSaving(false); }
   };
   return <Modal open={open} onClose={onClose} title={student ? "Edit student" : "Add a new student"} description={student ? `Update ${student.firstName}’s information below.` : "Create a student profile and enroll them in your school."} wide>

@@ -7,7 +7,7 @@ import { EmptyState, Modal, PageHeading, Spinner, StatusBadge } from "@/componen
 
 const emptyCourse = { name: "", code: "", instructor: "", instructorEmail: "", color: "violet", credits: "3", schedule: "", room: "", capacity: "40", status: "active", description: "" };
 
-export function CoursesPage({ onChanged }: { onChanged: () => Promise<void> }) {
+export function CoursesPage({ onChanged, notify }: { onChanged: () => Promise<void>; notify: (message: string, type?: "success" | "error") => void }) {
   const [courses, setCourses] = useState<CourseData[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -27,9 +27,9 @@ export function CoursesPage({ onChanged }: { onChanged: () => Promise<void> }) {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to load courses.");
       setCourses(result.data);
-    } catch (err) { setError(err instanceof Error ? err.message : "Unable to load courses."); }
+    } catch (err) { const message = err instanceof Error ? err.message : "Unable to load courses."; setError(message); notify(message, "error"); }
     finally { setLoading(false); }
-  }, [search, status]);
+  }, [search, status, notify]);
   useEffect(() => { const timeout = window.setTimeout(() => { void load(); }, search ? 250 : 0); return () => window.clearTimeout(timeout); }, [load, search]);
 
   const enrollments = courses.reduce((sum, course) => sum + course.enrolled, 0);
@@ -39,8 +39,15 @@ export function CoursesPage({ onChanged }: { onChanged: () => Promise<void> }) {
   const openEdit = (course: CourseData) => { setEditing(course); setFormOpen(true); };
   const remove = async () => {
     if (!deleting) return;
-    const response = await fetch(`/api/courses/${deleting.id}`, { method: "DELETE" });
-    if (response.ok) { setDeleting(null); await load(); await onChanged(); }
+    try {
+      const response = await fetch(`/api/courses/${deleting.id}`, { method: "DELETE" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to delete course.");
+      setDeleting(null);
+      await load();
+      await onChanged();
+      notify("Course deleted.");
+    } catch (err) { notify(err instanceof Error ? err.message : "Unable to delete course.", "error"); }
   };
 
   return <div className="page-content">
@@ -65,7 +72,7 @@ export function CoursesPage({ onChanged }: { onChanged: () => Promise<void> }) {
         <div className="course-footer"><span>{course.credits} credits</span><button onClick={() => openEdit(course)}>View course details</button></div>
       </article>;
     })}</section>}
-    <CourseFormModal open={formOpen} course={editing} onClose={() => setFormOpen(false)} onSaved={async () => { setFormOpen(false); await load(); await onChanged(); }} />
+    <CourseFormModal open={formOpen} course={editing} onClose={() => setFormOpen(false)} notify={notify} onSaved={async () => { setFormOpen(false); await load(); await onChanged(); notify(editing ? "Course updated." : "Course created."); }} />
     <Modal open={Boolean(deleting)} onClose={() => setDeleting(null)} title="Delete course?" description="This action cannot be undone.">
       <div className="modal-body"><p className="confirm-copy">Are you sure you want to delete <strong>{deleting?.name}</strong>? Attendance records linked to this course will also be removed.</p></div>
       <div className="modal-footer"><button className="button button-secondary" onClick={() => setDeleting(null)}>Cancel</button><button className="button button-danger" onClick={remove}>Delete course</button></div>
@@ -73,7 +80,7 @@ export function CoursesPage({ onChanged }: { onChanged: () => Promise<void> }) {
   </div>;
 }
 
-function CourseFormModal({ open, course, onClose, onSaved }: { open: boolean; course: CourseData | null; onClose: () => void; onSaved: () => Promise<void> }) {
+function CourseFormModal({ open, course, onClose, onSaved, notify }: { open: boolean; course: CourseData | null; onClose: () => void; onSaved: () => Promise<void>; notify: (message: string, type?: "success" | "error") => void }) {
   const [form, setForm] = useState({ ...emptyCourse });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -93,7 +100,7 @@ function CourseFormModal({ open, course, onClose, onSaved }: { open: boolean; co
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to save course.");
       await onSaved();
-    } catch (err) { setError(err instanceof Error ? err.message : "Unable to save course."); }
+    } catch (err) { const message = err instanceof Error ? err.message : "Unable to save course."; setError(message); notify(message, "error"); }
     finally { setSaving(false); }
   };
   return <Modal open={open} onClose={onClose} title={course ? "Edit course" : "Add a new course"} description="Set up the course information and class schedule." wide>
