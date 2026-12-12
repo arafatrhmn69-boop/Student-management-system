@@ -41,7 +41,7 @@ export type NavItem<K extends string = string> = {
 
 export type ShellSearch = {
   placeholder: string;
-  onSearch: (term: string) => Promise<StudentData[]>;
+  onSearch: (term: string, signal?: AbortSignal) => Promise<StudentData[]>;
   onSelect: (student: StudentData) => void;
   emptyLabel: (term: string) => string;
 };
@@ -118,17 +118,20 @@ export function DashboardShell<K extends string>({
   }, [search]);
 
   useEffect(() => {
-    if (!search || searchTerm.trim().length < 2) return;
+    if (!search) return;
+    if (searchTerm.trim().length < 2) return;
     const controller = new AbortController();
     const timeout = window.setTimeout(async () => {
       try {
-        const results = await search.onSearch(searchTerm.trim());
-        setSearchResults(results);
-        setSearchOpen(true);
+        const results = await search.onSearch(searchTerm.trim(), controller.signal);
+        if (!controller.signal.aborted) {
+          setSearchResults(results);
+          setSearchOpen(true);
+        }
       } catch {
         /* Ignore aborted or failed lookups. */
       }
-    }, 220);
+    }, 250);
     return () => {
       controller.abort();
       window.clearTimeout(timeout);
@@ -235,7 +238,7 @@ export function DashboardShell<K extends string>({
                 <input
                   ref={searchRef}
                   value={searchTerm}
-                  onChange={(event) => setSearchTerm(event.target.value)}
+                  onChange={(event) => { const value = event.target.value; setSearchTerm(value); if (value.trim().length < 2) { setSearchResults([]); setSearchOpen(false); } }}
                   onFocus={() => searchTerm.trim().length >= 2 && setSearchOpen(true)}
                   placeholder={search.placeholder}
                   aria-label="Global search"

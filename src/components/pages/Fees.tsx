@@ -25,9 +25,9 @@ export function FeesPage({ dashboard, onChanged, notify }: { dashboard: Dashboar
       if (!paymentResponse.ok || !studentResponse.ok) throw new Error("Unable to load fee records.");
       setPayments(paymentResult.data);
       setStudents(studentResult.data);
-    } catch (err) { setError(err instanceof Error ? err.message : "Unable to load fee records."); }
+    } catch (err) { const message = err instanceof Error ? err.message : "Unable to load fee records."; setError(message); notify(message, "error"); }
     finally { setLoading(false); }
-  }, []);
+  }, [notify]);
   useEffect(() => { const timeout = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timeout); }, [load]);
 
   const filtered = payments.filter((payment) => {
@@ -74,13 +74,13 @@ export function FeesPage({ dashboard, onChanged, notify }: { dashboard: Dashboar
       {error && <div className="inline-error">{error}</div>}
       {loading ? <Spinner label="Loading payments" /> : filtered.length === 0 ? <EmptyState icon={<CreditCard size={26} />} title="No payments found" description="Record a payment or adjust your search filters." /> : <div className="table-scroll"><table className="data-table"><thead><tr><th>Student</th><th>Reference</th><th>Date</th><th>Method</th><th>Amount</th><th>Status</th><th>Receipt</th><th>Actions</th></tr></thead><tbody>{filtered.map((payment) => <tr key={payment.id}><td><div className="person-cell"><span className="payment-avatar"><CreditCard size={16} /></span><div><strong>{payment.studentName}</strong><span>{payment.studentCode}</span></div></div></td><td><span className="reference-label">{payment.reference}</span></td><td className="muted-cell">{formatDate(payment.paidAt)}</td><td><span className="method-label">{payment.method}</span></td><td><strong className="amount-label">{formatCurrency(payment.amount)}</strong></td><td><StatusBadge status={payment.status} /></td><td><button className="icon-button subtle" onClick={() => downloadReceipt(payment)} aria-label="Download receipt"><Download size={16} /></button></td><td><div className="row-actions"><button onClick={() => setEditing(payment)} aria-label="Edit payment"><Pencil size={15} /></button><button className="danger-action" onClick={() => setDeleting(payment)} aria-label="Delete payment"><Trash2 size={15} /></button></div></td></tr>)}</tbody></table></div>}
     </section>
-    <PaymentFormModal open={formOpen} students={students} onClose={() => setFormOpen(false)} onSaved={async () => { setFormOpen(false); await load(); await onChanged(); notify("Payment recorded successfully."); }} />
-    <PaymentEditModal payment={editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await load(); await onChanged(); notify("Payment updated and balance adjusted."); }} />
+    <PaymentFormModal open={formOpen} students={students} onClose={() => setFormOpen(false)} notify={notify} onSaved={async () => { setFormOpen(false); await load(); await onChanged(); notify("Payment recorded successfully."); }} />
+    <PaymentEditModal payment={editing} onClose={() => setEditing(null)} notify={notify} onSaved={async () => { setEditing(null); await load(); await onChanged(); notify("Payment updated and balance adjusted."); }} />
     <Modal open={Boolean(deleting)} onClose={() => setDeleting(null)} title="Delete payment?" description="The student balance will be reduced by this payment amount."><div className="modal-body"><p className="confirm-copy">Remove payment <strong>{deleting?.reference}</strong> for <strong>{formatCurrency(deleting?.amount ?? 0)}</strong> from {deleting?.studentName}?</p></div><div className="modal-footer"><button className="button button-secondary" onClick={() => setDeleting(null)}>Cancel</button><button className="button button-danger" onClick={deletePayment}><Trash2 size={15} />Delete payment</button></div></Modal>
   </div>;
 }
 
-function PaymentFormModal({ open, students, onClose, onSaved }: { open: boolean; students: StudentData[]; onClose: () => void; onSaved: () => Promise<void> }) {
+function PaymentFormModal({ open, students, onClose, onSaved, notify }: { open: boolean; students: StudentData[]; onClose: () => void; onSaved: () => Promise<void>; notify: (message: string, type?: "success" | "error") => void }) {
   const outstanding = useMemo(() => students.filter((student) => student.totalFees > student.paidFees), [students]);
   const [form, setForm] = useState({ studentId: "", amount: "", method: "Credit Card", paidAt: new Date().toISOString().slice(0, 10), reference: "", description: "Tuition fee payment" });
   const [saving, setSaving] = useState(false);
@@ -96,7 +96,7 @@ function PaymentFormModal({ open, students, onClose, onSaved }: { open: boolean;
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to record payment.");
       await onSaved();
-    } catch (err) { setError(err instanceof Error ? err.message : "Unable to record payment."); }
+    } catch (err) { const message = err instanceof Error ? err.message : "Unable to record payment."; setError(message); notify(message, "error"); }
     finally { setSaving(false); }
   };
   return <Modal open={open} onClose={onClose} title="Record a payment" description="Add a tuition payment to a student account.">
@@ -111,7 +111,7 @@ function PaymentFormModal({ open, students, onClose, onSaved }: { open: boolean;
   </Modal>;
 }
 
-function PaymentEditModal({ payment, onClose, onSaved }: { payment: PaymentData | null; onClose: () => void; onSaved: () => Promise<void> }) {
+function PaymentEditModal({ payment, onClose, onSaved, notify }: { payment: PaymentData | null; onClose: () => void; onSaved: () => Promise<void>; notify: (message: string, type?: "success" | "error") => void }) {
   const [form, setForm] = useState({ amount: "", method: "", paidAt: "", reference: "", description: "" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -132,7 +132,7 @@ function PaymentEditModal({ payment, onClose, onSaved }: { payment: PaymentData 
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to update payment.");
       await onSaved();
-    } catch (err) { setError(err instanceof Error ? err.message : "Unable to update payment."); }
+    } catch (err) { const message = err instanceof Error ? err.message : "Unable to update payment."; setError(message); notify(message, "error"); }
     finally { setSaving(false); }
   };
   return <Modal open={Boolean(payment)} onClose={onClose} title="Edit payment" description={payment ? `Update ${payment.reference} for ${payment.studentName}.` : "Update payment details."}>

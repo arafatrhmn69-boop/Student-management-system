@@ -84,21 +84,24 @@ export function StudentManagementApp({
   };
   const deleteStudent = async () => {
     if (!deletingStudent) return;
-    const response = await fetch(`/api/students/${deletingStudent.id}`, { method: "DELETE" });
-    if (response.ok) {
+    try {
+      const response = await fetch(`/api/students/${deletingStudent.id}`, { method: "DELETE" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to delete student.");
       notify("Student removed successfully.");
       setDeletingStudent(null);
       setStudentRefresh((value) => value + 1);
       await refreshDashboard();
-    } else notify("Unable to delete student.", "error");
+    } catch (err) { notify(err instanceof Error ? err.message : "Unable to delete student.", "error"); }
   };
   const bulkDeleteStudents = async (ids: number[]) => {
-    const results = await Promise.all(ids.map((id) => fetch(`/api/students/${id}`, { method: "DELETE" })));
-    if (results.every((response) => response.ok)) {
+    try {
+      const results = await Promise.all(ids.map((id) => fetch(`/api/students/${id}`, { method: "DELETE" })));
+      if (!results.every((response) => response.ok)) throw new Error("Some students could not be deleted.");
       notify(`${ids.length} students removed.`);
       setStudentRefresh((value) => value + 1);
       await refreshDashboard();
-    } else notify("Some students could not be deleted.", "error");
+    } catch (err) { notify(err instanceof Error ? err.message : "Unable to delete students.", "error"); }
   };
   const exportStudents = async () => {
     try {
@@ -123,8 +126,8 @@ export function StudentManagementApp({
 
   const search: ShellSearch = {
     placeholder: "Search students…",
-    onSearch: async (term) => {
-      const response = await fetch(`/api/students?search=${encodeURIComponent(term)}&limit=5`);
+    onSearch: async (term, signal) => {
+      const response = await fetch(`/api/students?search=${encodeURIComponent(term)}&limit=5`, { signal });
       const result = await response.json();
       return result.data ?? [];
     },
@@ -152,8 +155,8 @@ export function StudentManagementApp({
         ]}
       >
         {page === "overview" && <Overview user={user} data={dashboard} onNavigate={navigate} onAddStudent={openAddStudent} onExport={exportStudents} />}
-        {page === "students" && <StudentsPage key={studentRefresh} dashboard={dashboard} onAdd={openAddStudent} onEdit={openEditStudent} onView={setViewingStudent} onDelete={setDeletingStudent} onBulkDelete={bulkDeleteStudents} onExport={exportStudents} />}
-        {page === "courses" && <CoursesPage onChanged={refreshDashboard} />}
+        {page === "students" && <StudentsPage key={studentRefresh} dashboard={dashboard} onAdd={openAddStudent} onEdit={openEditStudent} onView={setViewingStudent} onDelete={setDeletingStudent} onBulkDelete={bulkDeleteStudents} onExport={exportStudents} notify={notify} />}
+        {page === "courses" && <CoursesPage onChanged={refreshDashboard} notify={notify} />}
         {page === "attendance" && <AttendancePage onChanged={refreshDashboard} notify={notify} />}
         {page === "fees" && <FeesPage dashboard={dashboard} onChanged={refreshDashboard} notify={notify} />}
         {page === "calendar" && <CalendarPage onChanged={refreshDashboard} notify={notify} />}
@@ -161,7 +164,7 @@ export function StudentManagementApp({
         {page === "settings" && <SettingsPage notify={notify} />}
       </DashboardShell>
 
-      <StudentFormModal open={studentFormOpen} student={editingStudent} onClose={() => { setStudentFormOpen(false); setEditingStudent(null); }} onSaved={studentSaved} />
+      <StudentFormModal open={studentFormOpen} student={editingStudent} onClose={() => { setStudentFormOpen(false); setEditingStudent(null); }} onSaved={studentSaved} notify={notify} />
       <StudentDetailModal student={viewingStudent} onClose={() => setViewingStudent(null)} onEdit={openEditStudent} />
       <Modal open={Boolean(deletingStudent)} onClose={() => setDeletingStudent(null)} title="Delete student?" description="This action permanently removes the student record.">
         <div className="modal-body">
