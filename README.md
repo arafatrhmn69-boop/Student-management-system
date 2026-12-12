@@ -1,8 +1,14 @@
 # Northstar — Student Management System
 
-A Next.js + PostgreSQL school workspace with a complete role-based authentication system.
+A Next.js + Tailwind school workspace with a role-based Laravel REST API backend.
 Administrators, teachers, and students each get a purpose-built dashboard behind a single,
 signed-in session.
+
+## Architecture
+
+- **Frontend:** Next.js 16 (App Router), React 19, Tailwind CSS 4 (this repo root).
+- **Backend:** Laravel 11 REST API in [`/backend`](./backend) (PostgreSQL, Sanctum token auth).
+- The frontend calls the Laravel API via `NEXT_PUBLIC_API_URL` (defaults to `http://127.0.0.1:8000`).
 
 ## Roles & demo accounts
 
@@ -27,51 +33,50 @@ using the same `student123` password.
 - **Student** (`/student`) — personal portal with attendance percentage (overall and per course),
   fee payment status with downloadable receipts, enrolled courses with grades, and upcoming events.
 
-## Authentication design
-
-- `POST /api/auth/login` verifies the bcrypt password hash (`bcryptjs`) and the selected role tab,
-  then sets an HMAC-SHA256–signed, `httpOnly` session cookie (`src/lib/session.ts`).
-- `POST /api/auth/logout` clears the cookie; the “Sign out” menu item calls it and redirects to
-  `/login?signedOut=1`.
-- `src/proxy.ts` keeps visitors without a session out of the dashboards, `/` routes each session to
-  its role home, and every role dashboard re-checks the signed token server-side (and redirects a
-  user who opens another role's URL back to their own).
-- API routes call `authorize([roles])` and return `401`/`403` as appropriate; teachers are further
-  limited to courses where they are the assigned instructor.
-
-Set `AUTH_SECRET` in the environment to sign sessions with your own secret
-(a development fallback is used when it is unset).
-
-## Data model additions
-
-`drizzle/0001_role_based_auth.sql` adds `auth_users` (accounts + roles, optionally linked to a
-student record), `enrollments` (student ↔ course), and `grades` (assessments with feedback).
-
 ## Getting started
+
+### 1) Start the Laravel API
+
+```bash
+cd backend
+composer install
+cp .env.example .env
+php artisan key:generate
+# configure DB_* in .env (PostgreSQL), then:
+php artisan migrate
+php artisan db:seed   # optional demo data/accounts
+php artisan serve --host=127.0.0.1 --port=8000
+```
+
+See [`backend/README.md`](./backend/README.md) for backend details.
+
+### 2) Start the Next.js frontend
 
 ```bash
 npm install
-cp .env.example .env          # or set DATABASE_URL / AUTH_SECRET yourself
-npm run db:migrate            # apply drizzle migrations
-npm run dev                   # http://localhost:3000
+cp .env.example .env.local   # sets NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
+npm run dev                  # http://localhost:3000
 ```
 
-The application does not create or mutate demo data during login or page requests. To explicitly
-load demo records into the configured database, run:
-
-```bash
-SEED_DEMO_DATA=true npm run db:seed:demo
-```
-
-This command is opt-in and only seeds an initially empty student/course dataset; on a database with
-existing students it may provision demo accounts and missing demo enrollments/grades. Review the
-configured `DATABASE_URL` before running it, and do not run demo seeding against production data.
-Demo credentials are available only after their accounts have been explicitly seeded.
-
-## Checks
+## Frontend checks
 
 ```bash
 npm run typecheck
 npm run lint
 npm run build
 ```
+
+## Backend API (summary)
+
+The Laravel API lives under `/api` (see `backend/routes/api.php`):
+
+- `POST /api/auth/login` (public) — returns `{ user, token }`
+- `POST /api/auth/logout`, `GET /api/auth/session`
+- `GET /api/dashboard` (admin)
+- `GET|PATCH /api/settings`
+- CRUD `/api/students`, `/api/courses`, `/api/events`
+- `GET|POST /api/attendance`
+- CRUD `/api/payments`
+- `GET /api/teacher/workspace`, `GET|POST|DELETE /api/teacher/grades`
+- `GET /api/student/portal`
+- `GET /api/health`

@@ -1,22 +1,85 @@
-import type {
-  Activity,
-  Attendance,
-  Course,
-  Payment,
-  SchoolEvent,
-  Student,
-} from "@/db/schema";
+export type StudentData = {
+  id: number;
+  studentId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  gender: string;
+  dateOfBirth: string;
+  grade: string;
+  section: string;
+  status: string;
+  address: string;
+  guardianName: string;
+  guardianPhone: string;
+  enrollmentDate: string;
+  totalFees: number;
+  paidFees: number;
+  avatarColor: string;
+  notes: string;
+  createdAt: string;
+};
 
-export type StudentData = Omit<Student, "createdAt"> & { createdAt: string };
-export type CourseData = Omit<Course, "createdAt"> & { createdAt: string };
-export type PaymentData = Omit<Payment, "createdAt"> & {
+export type CourseData = {
+  id: number;
+  name: string;
+  code: string;
+  instructor: string;
+  instructorEmail: string;
+  color: string;
+  credits: number;
+  schedule: string;
+  room: string;
+  capacity: number;
+  enrolled: number;
+  status: string;
+  description: string;
+  createdAt: string;
+};
+
+export type PaymentData = {
+  id: number;
+  studentId: number;
+  amount: number;
+  method: string;
+  status: string;
+  reference: string;
+  paidAt: string;
+  description: string;
   createdAt: string;
   studentName?: string;
   studentCode?: string;
 };
-export type EventData = Omit<SchoolEvent, "createdAt"> & { createdAt: string };
-export type ActivityData = Omit<Activity, "createdAt"> & { createdAt: string };
-export type AttendanceData = Omit<Attendance, "createdAt"> & {
+
+export type EventData = {
+  id: number;
+  title: string;
+  description: string;
+  eventDate: string;
+  startTime: string;
+  endTime: string;
+  location: string;
+  category: string;
+  color: string;
+  createdAt: string;
+};
+
+export type ActivityData = {
+  id: number;
+  type: string;
+  title: string;
+  description: string;
+  createdAt: string;
+};
+
+export type AttendanceData = {
+  id: number;
+  studentId: number;
+  courseId: number;
+  attendanceDate: string;
+  status: string;
+  note: string;
   createdAt: string;
   studentName?: string;
   studentCode?: string;

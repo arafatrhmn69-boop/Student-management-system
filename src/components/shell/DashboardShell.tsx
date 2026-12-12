@@ -30,6 +30,7 @@ import type { StudentData } from "@/lib/types";
 import type { Role, SessionUser } from "@/lib/roles";
 import { roleLabel } from "@/lib/roles";
 import { Avatar, Modal, Toast } from "@/components/ui";
+import { apiUrl, authHeaders, clearToken } from "@/lib/api";
 
 export type NavItem<K extends string = string> = {
   key: K;
@@ -92,10 +93,10 @@ export function DashboardShell<K extends string>({
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    fetch("/api/settings")
+    fetch(apiUrl("/api/settings"), { headers: authHeaders() })
       .then((response) => response.json())
       .then((data) => {
-        if (data.schoolName) setSchoolName(data.schoolName);
+        if (data?.schoolName) setSchoolName(data.schoolName);
       })
       .catch(() => undefined);
   }, []);
@@ -150,9 +151,11 @@ export function DashboardShell<K extends string>({
   const signOut = async () => {
     setSigningOut(true);
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
+      await fetch(apiUrl("/api/auth/logout"), { method: "POST", headers: authHeaders() });
     } catch {
       /* Even if the request fails we still send the user back to the login screen. */
+    } finally {
+      clearToken();
     }
     router.replace("/login?signedOut=1");
     router.refresh();

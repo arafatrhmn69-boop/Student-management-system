@@ -5,6 +5,7 @@ import { BookOpen, CalendarClock, ChevronDown, Clock3, GraduationCap, MapPin, Pe
 import type { CourseData } from "@/lib/types";
 import { EmptyState, Modal, PageHeading, StatusBadge } from "@/components/ui";
 import { GorgeousLoader } from "@/components/ui/GorgeousLoader";
+import { apiUrl, authHeaders } from "@/lib/api";
 
 const emptyCourse = { name: "", code: "", instructor: "", instructorEmail: "", color: "violet", credits: "3", schedule: "", room: "", capacity: "40", status: "active", description: "" };
 
@@ -24,7 +25,7 @@ export function CoursesPage({ onChanged, notify }: { onChanged: () => Promise<vo
     if (search) params.set("search", search);
     if (status) params.set("status", status);
     try {
-      const response = await fetch(`/api/courses?${params}`);
+      const response = await fetch(apiUrl(`/api/courses?${params}`), { headers: authHeaders() });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to load courses.");
       setCourses(result.data);
@@ -41,7 +42,7 @@ export function CoursesPage({ onChanged, notify }: { onChanged: () => Promise<vo
   const remove = async () => {
     if (!deleting) return;
     try {
-      const response = await fetch(`/api/courses/${deleting.id}`, { method: "DELETE" });
+      const response = await fetch(apiUrl(`/api/courses/${deleting.id}`), { method: "DELETE", headers: authHeaders() });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to delete course.");
       setDeleting(null);
@@ -97,7 +98,7 @@ function CourseFormModal({ open, course, onClose, onSaved, notify }: { open: boo
   const submit = async (event: FormEvent) => {
     event.preventDefault(); setSaving(true); setError("");
     try {
-      const response = await fetch(course ? `/api/courses/${course.id}` : "/api/courses", { method: course ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
+      const response = await fetch(apiUrl(course ? `/api/courses/${course.id}` : "/api/courses"), { method: course ? "PATCH" : "POST", headers: authHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(form) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to save course.");
       await onSaved();

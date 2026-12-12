@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Bell, Building2, Check, GraduationCap, Mail, Save, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { PageHeading } from "@/components/ui";
 import { GorgeousLoader } from "@/components/ui/GorgeousLoader";
+import { apiUrl, authHeaders } from "@/lib/api";
 
 type SettingsData = {
   id: number; schoolName: string; email: string; phone: string; address: string; academicYear: string;
@@ -18,11 +19,11 @@ export function SettingsPage({ notify }: { notify: (message: string, type?: "suc
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState("general");
-  useEffect(() => { fetch("/api/settings").then((response) => response.json()).then((data) => setSettings(data)).finally(() => setLoading(false)); }, []);
+  useEffect(() => { fetch(apiUrl("/api/settings"), { headers: authHeaders() }).then((response) => response.json()).then((data) => setSettings(data)).finally(() => setLoading(false)); }, []);
   const update = (key: keyof SettingsData, value: string | number) => setSettings((current) => ({ ...current, [key]: value }));
   const save = async (event: FormEvent) => {
     event.preventDefault(); setSaving(true);
-    try { const response = await fetch("/api/settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(settings) }); const result = await response.json(); if (!response.ok) throw new Error(result.error); setSettings(result); notify("School settings saved."); }
+    try { const response = await fetch(apiUrl("/api/settings"), { method: "PATCH", headers: authHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(settings) }); const result = await response.json(); if (!response.ok) throw new Error(result.error); setSettings(result); notify("School settings saved."); }
     catch (err) { notify(err instanceof Error ? err.message : "Unable to save settings.", "error"); }
     finally { setSaving(false); }
   };

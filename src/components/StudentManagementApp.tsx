@@ -23,6 +23,7 @@ import { CalendarPage } from "@/components/pages/Calendar";
 import { ReportsPage } from "@/components/pages/Reports";
 import { SettingsPage } from "@/components/pages/Settings";
 import { Avatar, Modal, Toast } from "@/components/ui";
+import { apiUrl, authHeaders } from "@/lib/api";
 
 const navigation: NavItem<PageKey>[] = [
   { key: "overview", label: "Overview", icon: LayoutDashboard },
@@ -61,7 +62,7 @@ export function StudentManagementApp({
   );
   const refreshDashboard = useCallback(async () => {
     try {
-      const response = await fetch("/api/dashboard");
+      const response = await fetch(apiUrl("/api/dashboard"), { headers: authHeaders() });
       if (response.ok) setDashboard(await response.json());
     } catch {
       /* Keep the last known dashboard state if a background refresh fails. */
@@ -85,7 +86,7 @@ export function StudentManagementApp({
   const deleteStudent = async () => {
     if (!deletingStudent) return;
     try {
-      const response = await fetch(`/api/students/${deletingStudent.id}`, { method: "DELETE" });
+      const response = await fetch(apiUrl(`/api/students/${deletingStudent.id}`), { method: "DELETE", headers: authHeaders() });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to delete student.");
       notify("Student removed successfully.");
@@ -96,7 +97,7 @@ export function StudentManagementApp({
   };
   const bulkDeleteStudents = async (ids: number[]) => {
     try {
-      const results = await Promise.all(ids.map((id) => fetch(`/api/students/${id}`, { method: "DELETE" })));
+      const results = await Promise.all(ids.map((id) => fetch(apiUrl(`/api/students/${id}`), { method: "DELETE", headers: authHeaders() })));
       if (!results.every((response) => response.ok)) throw new Error("Some students could not be deleted.");
       notify(`${ids.length} students removed.`);
       setStudentRefresh((value) => value + 1);
@@ -105,7 +106,7 @@ export function StudentManagementApp({
   };
   const exportStudents = async () => {
     try {
-      const response = await fetch("/api/students?limit=50");
+      const response = await fetch(apiUrl("/api/students?limit=50"), { headers: authHeaders() });
       const result = await response.json();
       const rows = result.data as StudentData[];
       const headers = ["Student ID", "First Name", "Last Name", "Email", "Grade", "Section", "Status", "Total Fees", "Paid Fees"];
@@ -127,7 +128,7 @@ export function StudentManagementApp({
   const search: ShellSearch = {
     placeholder: "Search students…",
     onSearch: async (term, signal) => {
-      const response = await fetch(`/api/students?search=${encodeURIComponent(term)}&limit=5`, { signal });
+      const response = await fetch(apiUrl(`/api/students?search=${encodeURIComponent(term)}&limit=5`), { signal, headers: authHeaders() });
       const result = await response.json();
       return result.data ?? [];
     },

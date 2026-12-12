@@ -27,6 +27,7 @@ import { AttendancePage } from "@/components/pages/Attendance";
 import { CalendarPage } from "@/components/pages/Calendar";
 import { GradebookPage } from "@/components/teacher/Gradebook";
 import { EmptyState, PageHeading, StatusBadge, Toast } from "@/components/ui";
+import { apiUrl, authHeaders } from "@/lib/api";
 
 type TeacherPage = "overview" | "courses" | "attendance" | "grades" | "calendar";
 
@@ -67,7 +68,7 @@ export function TeacherApp({
 
   const refresh = useCallback(async () => {
     try {
-      const response = await fetch("/api/teacher/workspace");
+      const response = await fetch(apiUrl("/api/teacher/workspace"), { headers: authHeaders() });
       if (response.ok) setWorkspace(await response.json());
     } catch {
       /* keep the previously loaded workspace */
@@ -86,7 +87,7 @@ export function TeacherApp({
   const search: ShellSearch = {
     placeholder: "Search your students…",
     onSearch: async (term, signal) => {
-      const response = await fetch(`/api/students?search=${encodeURIComponent(term)}&limit=5`, { signal });
+      const response = await fetch(apiUrl(`/api/students?search=${encodeURIComponent(term)}&limit=5`), { signal, headers: authHeaders() });
       const result = await response.json();
       return (result.data ?? []) as StudentData[];
     },

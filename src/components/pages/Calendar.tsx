@@ -5,6 +5,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Clock3, MapPin, Pencil, Plus, 
 import type { EventData } from "@/lib/types";
 import { EmptyState, Modal, PageHeading, formatDate } from "@/components/ui";
 import { GorgeousLoader } from "@/components/ui/GorgeousLoader";
+import { apiUrl, authHeaders } from "@/lib/api";
 
 const emptyEvent = { title: "", description: "", eventDate: new Date().toISOString().slice(0, 10), startTime: "09:00", endTime: "10:00", location: "", category: "Academic", color: "violet" };
 
@@ -27,7 +28,7 @@ export function CalendarPage({
 
   const load = useCallback(async () => {
     setLoading(true);
-    try { const response = await fetch("/api/events"); const result = await response.json(); if (!response.ok) throw new Error(result.error); setEvents(result.data); }
+    try { const response = await fetch(apiUrl("/api/events"), { headers: authHeaders() }); const result = await response.json(); if (!response.ok) throw new Error(result.error); setEvents(result.data); }
     catch (err) { notify(err instanceof Error ? err.message : "Unable to load events.", "error"); }
     finally { setLoading(false); }
   }, [notify]);
@@ -55,7 +56,7 @@ export function CalendarPage({
   const remove = async () => {
     if (!deleting) return;
     try {
-      const response = await fetch(`/api/events/${deleting.id}`, { method: "DELETE" });
+      const response = await fetch(apiUrl(`/api/events/${deleting.id}`), { method: "DELETE", headers: authHeaders() });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to delete event.");
       setDeleting(null); await load(); await onChanged(); notify("Event deleted.");
@@ -95,7 +96,7 @@ function EventFormModal({ open, event, defaultDate, onClose, onDelete, onSaved, 
   const update = (key: keyof typeof emptyEvent, value: string) => setForm((current) => ({ ...current, [key]: value }));
   const submit = async (submitEvent: FormEvent) => {
     submitEvent.preventDefault(); setSaving(true); setError("");
-    try { const response = await fetch(event ? `/api/events/${event.id}` : "/api/events", { method: event ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) }); const result = await response.json(); if (!response.ok) throw new Error(result.error || "Unable to save event."); await onSaved(); }
+    try { const response = await fetch(apiUrl(event ? `/api/events/${event.id}` : "/api/events"), { method: event ? "PATCH" : "POST", headers: authHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(form) }); const result = await response.json(); if (!response.ok) throw new Error(result.error || "Unable to save event."); await onSaved(); }
     catch (err) { const message = err instanceof Error ? err.message : "Unable to save event."; setError(message); notify(message, "error"); }
     finally { setSaving(false); }
   };

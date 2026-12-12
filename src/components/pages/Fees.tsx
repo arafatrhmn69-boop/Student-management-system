@@ -5,6 +5,7 @@ import { ArrowDownLeft, CheckCircle2, ChevronDown, CircleDollarSign, CreditCard,
 import type { DashboardData, PaymentData, StudentData } from "@/lib/types";
 import { EmptyState, Modal, PageHeading, StatusBadge, formatCurrency, formatDate } from "@/components/ui";
 import { GorgeousLoader } from "@/components/ui/GorgeousLoader";
+import { apiUrl, authHeaders } from "@/lib/api";
 
 export function FeesPage({ dashboard, onChanged, notify }: { dashboard: DashboardData; onChanged: () => Promise<void>; notify: (message: string, type?: "success" | "error") => void }) {
   const [payments, setPayments] = useState<PaymentData[]>([]);
@@ -20,7 +21,7 @@ export function FeesPage({ dashboard, onChanged, notify }: { dashboard: Dashboar
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [paymentResponse, studentResponse] = await Promise.all([fetch("/api/payments"), fetch("/api/students?limit=50")]);
+      const [paymentResponse, studentResponse] = await Promise.all([fetch(apiUrl("/api/payments"), { headers: authHeaders() }), fetch(apiUrl("/api/students?limit=50"), { headers: authHeaders() })]);
       const paymentResult = await paymentResponse.json();
       const studentResult = await studentResponse.json();
       if (!paymentResponse.ok || !studentResponse.ok) throw new Error("Unable to load fee records.");
@@ -46,7 +47,7 @@ export function FeesPage({ dashboard, onChanged, notify }: { dashboard: Dashboar
   const deletePayment = async () => {
     if (!deleting) return;
     try {
-      const response = await fetch(`/api/payments/${deleting.id}`, { method: "DELETE" });
+      const response = await fetch(apiUrl(`/api/payments/${deleting.id}`), { method: "DELETE", headers: authHeaders() });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to delete payment.");
       setDeleting(null);
@@ -93,7 +94,7 @@ function PaymentFormModal({ open, students, onClose, onSaved, notify }: { open: 
   const submit = async (event: FormEvent) => {
     event.preventDefault(); setSaving(true); setError("");
     try {
-      const response = await fetch("/api/payments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
+      const response = await fetch(apiUrl("/api/payments"), { method: "POST", headers: authHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(form) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to record payment.");
       await onSaved();
@@ -129,7 +130,7 @@ function PaymentEditModal({ payment, onClose, onSaved, notify }: { payment: Paym
     if (!payment) return;
     setSaving(true); setError("");
     try {
-      const response = await fetch(`/api/payments/${payment.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
+      const response = await fetch(apiUrl(`/api/payments/${payment.id}`), { method: "PATCH", headers: authHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(form) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to update payment.");
       await onSaved();

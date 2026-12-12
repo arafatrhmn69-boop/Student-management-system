@@ -5,6 +5,7 @@ import { CalendarDays, Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight
 import type { CourseData } from "@/lib/types";
 import { Avatar, EmptyState, PageHeading } from "@/components/ui";
 import { GorgeousLoader } from "@/components/ui/GorgeousLoader";
+import { apiUrl, authHeaders } from "@/lib/api";
 
 type AttendanceRecord = {
   id: number;
@@ -45,7 +46,7 @@ export function AttendancePage({
   const [search, setSearch] = useState("");
 
   useEffect(() => {
-    fetch("/api/courses")
+    fetch(apiUrl("/api/courses"), { headers: authHeaders() })
       .then((response) => response.json())
       .then((result) => {
         const available = (result.data ?? []).filter(
@@ -62,7 +63,7 @@ export function AttendancePage({
     const params = new URLSearchParams({ courseId, date });
     if (grade) params.set("grade", grade);
     try {
-      const response = await fetch(`/api/attendance?${params}`);
+      const response = await fetch(apiUrl(`/api/attendance?${params}`), { headers: authHeaders() });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to load attendance.");
       setRecords(result.data);
@@ -87,7 +88,7 @@ export function AttendancePage({
   const save = async () => {
     setSaving(true);
     try {
-      const response = await fetch("/api/attendance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ courseId: Number(courseId), date, records: records.map((record) => ({ studentId: record.id, status: record.status, note: record.note })) }) });
+      const response = await fetch(apiUrl("/api/attendance"), { method: "POST", headers: authHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ courseId: Number(courseId), date, records: records.map((record) => ({ studentId: record.id, status: record.status, note: record.note })) }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to save attendance.");
       notify(`Attendance saved for ${result.saved} students.`);
