@@ -26,11 +26,17 @@ export async function GET(request: Request) {
     filters.push(inArray(courses.id, ids));
   }
   const where = filters.length ? and(...filters) : undefined;
-  const [rows, totals] = await Promise.all([
+  const [rows, totals, enrollmentCounts] = await Promise.all([
     db.select().from(courses).where(where).orderBy(asc(courses.id)),
     db.select({ value: count() }).from(courses).where(where),
+    db.select({ courseId: enrollments.courseId, value: count() }).from(enrollments)
+      .where(eq(enrollments.status, "enrolled")).groupBy(enrollments.courseId),
   ]);
-  return Response.json({ data: rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() })), total: totals[0]?.value ?? 0 });
+  const countsByCourse = new Map(enrollmentCounts.map((row) => [row.courseId, row.value]));
+  return Response.json({
+    data: rows.map((row) => ({ ...row, enrolled: countsByCourse.get(row.id) ?? 0, createdAt: row.createdAt.toISOString() })),
+    total: totals[0]?.value ?? 0,
+  });
 }
 
 export async function POST(request: Request) {
@@ -51,7 +57,6 @@ export async function POST(request: Request) {
       schedule: body.schedule,
       room: body.room,
       capacity: body.capacity,
-      enrolled: body.enrolled,
       status: body.status,
       description: body.description,
     }).returning();

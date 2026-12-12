@@ -50,7 +50,7 @@ export async function POST(request: Request) {
     const { studentId, amount, method } = body;
 
     const result = await db.transaction(async (tx) => {
-      const [student] = await tx.select().from(students).where(eq(students.id, studentId)).limit(1);
+      const [student] = await tx.select().from(students).where(eq(students.id, studentId)).limit(1).for("update");
       if (!student) throw new Error("Student not found.");
       const remaining = Math.max(0, student.totalFees - student.paidFees);
       if (remaining === 0) throw new Error("This student has already paid all fees.");
