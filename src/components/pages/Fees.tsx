@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { ArrowDownLeft, CheckCircle2, ChevronDown, CircleDollarSign, CreditCard, Download, Plus, ReceiptText, Search, TrendingUp, Wallet, X } from "lucide-react";
+import { ArrowDownLeft, CheckCircle2, ChevronDown, CircleDollarSign, CreditCard, Download, Pencil, Plus, ReceiptText, Search, Trash2, TrendingUp, Wallet, X } from "lucide-react";
 import type { DashboardData, PaymentData, StudentData } from "@/lib/types";
 import { EmptyState, Modal, PageHeading, Spinner, StatusBadge, formatCurrency, formatDate } from "@/components/ui";
 
@@ -12,6 +12,8 @@ export function FeesPage({ dashboard, onChanged, notify }: { dashboard: Dashboar
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<PaymentData | null>(null);
+  const [deleting, setDeleting] = useState<PaymentData | null>(null);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -40,6 +42,19 @@ export function FeesPage({ dashboard, onChanged, notify }: { dashboard: Dashboar
     { label: "Collected this month", value: formatCurrency(thisMonth), icon: TrendingUp, color: "blue", note: `${payments.filter((payment) => payment.paidAt.slice(0, 7) === new Date().toISOString().slice(0, 7)).length} transactions` },
   ];
 
+  const deletePayment = async () => {
+    if (!deleting) return;
+    try {
+      const response = await fetch(`/api/payments/${deleting.id}`, { method: "DELETE" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to delete payment.");
+      setDeleting(null);
+      await load();
+      await onChanged();
+      notify("Payment removed and balance adjusted.");
+    } catch (err) { notify(err instanceof Error ? err.message : "Unable to delete payment.", "error"); }
+  };
+
   const downloadReceipt = (payment: PaymentData) => {
     const content = [`NORTHSTAR ACADEMY`, `Payment Receipt`, ``, `Reference: ${payment.reference}`, `Student: ${payment.studentName} (${payment.studentCode})`, `Date: ${formatDate(payment.paidAt)}`, `Amount: ${formatCurrency(payment.amount)}`, `Method: ${payment.method}`, `Status: ${payment.status}`, ``, `Thank you for your payment.`].join("\n");
     const url = URL.createObjectURL(new Blob([content], { type: "text/plain" }));
@@ -57,9 +72,11 @@ export function FeesPage({ dashboard, onChanged, notify }: { dashboard: Dashboar
     <section className="panel table-panel">
       <div className="table-toolbar"><div className="toolbar-left"><div className="search-field"><Search size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search payments…" />{search && <button onClick={() => setSearch("")}><X size={14} /></button>}</div><div className="filter-select"><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">All payments</option><option value="paid">Paid</option><option value="partial">Partial</option></select><ChevronDown size={13} /></div></div><span className="result-count">{filtered.length} transactions</span></div>
       {error && <div className="inline-error">{error}</div>}
-      {loading ? <Spinner label="Loading payments" /> : filtered.length === 0 ? <EmptyState icon={<CreditCard size={26} />} title="No payments found" description="Record a payment or adjust your search filters." /> : <div className="table-scroll"><table className="data-table"><thead><tr><th>Student</th><th>Reference</th><th>Date</th><th>Method</th><th>Amount</th><th>Status</th><th>Receipt</th></tr></thead><tbody>{filtered.map((payment) => <tr key={payment.id}><td><div className="person-cell"><span className="payment-avatar"><CreditCard size={16} /></span><div><strong>{payment.studentName}</strong><span>{payment.studentCode}</span></div></div></td><td><span className="reference-label">{payment.reference}</span></td><td className="muted-cell">{formatDate(payment.paidAt)}</td><td><span className="method-label">{payment.method}</span></td><td><strong className="amount-label">{formatCurrency(payment.amount)}</strong></td><td><StatusBadge status={payment.status} /></td><td><button className="icon-button subtle" onClick={() => downloadReceipt(payment)} aria-label="Download receipt"><Download size={16} /></button></td></tr>)}</tbody></table></div>}
+      {loading ? <Spinner label="Loading payments" /> : filtered.length === 0 ? <EmptyState icon={<CreditCard size={26} />} title="No payments found" description="Record a payment or adjust your search filters." /> : <div className="table-scroll"><table className="data-table"><thead><tr><th>Student</th><th>Reference</th><th>Date</th><th>Method</th><th>Amount</th><th>Status</th><th>Receipt</th><th>Actions</th></tr></thead><tbody>{filtered.map((payment) => <tr key={payment.id}><td><div className="person-cell"><span className="payment-avatar"><CreditCard size={16} /></span><div><strong>{payment.studentName}</strong><span>{payment.studentCode}</span></div></div></td><td><span className="reference-label">{payment.reference}</span></td><td className="muted-cell">{formatDate(payment.paidAt)}</td><td><span className="method-label">{payment.method}</span></td><td><strong className="amount-label">{formatCurrency(payment.amount)}</strong></td><td><StatusBadge status={payment.status} /></td><td><button className="icon-button subtle" onClick={() => downloadReceipt(payment)} aria-label="Download receipt"><Download size={16} /></button></td><td><div className="row-actions"><button onClick={() => setEditing(payment)} aria-label="Edit payment"><Pencil size={15} /></button><button className="danger-action" onClick={() => setDeleting(payment)} aria-label="Delete payment"><Trash2 size={15} /></button></div></td></tr>)}</tbody></table></div>}
     </section>
     <PaymentFormModal open={formOpen} students={students} onClose={() => setFormOpen(false)} onSaved={async () => { setFormOpen(false); await load(); await onChanged(); notify("Payment recorded successfully."); }} />
+    <PaymentEditModal payment={editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await load(); await onChanged(); notify("Payment updated and balance adjusted."); }} />
+    <Modal open={Boolean(deleting)} onClose={() => setDeleting(null)} title="Delete payment?" description="The student balance will be reduced by this payment amount."><div className="modal-body"><p className="confirm-copy">Remove payment <strong>{deleting?.reference}</strong> for <strong>{formatCurrency(deleting?.amount ?? 0)}</strong> from {deleting?.studentName}?</p></div><div className="modal-footer"><button className="button button-secondary" onClick={() => setDeleting(null)}>Cancel</button><button className="button button-danger" onClick={deletePayment}><Trash2 size={15} />Delete payment</button></div></Modal>
   </div>;
 }
 
@@ -91,5 +108,43 @@ function PaymentFormModal({ open, students, onClose, onSaved }: { open: boolean;
         <div className="form-grid"><label className="form-field"><span>Amount ($)<em>*</em></span><input required type="number" min="1" max={remaining} value={form.amount} onChange={(event) => update("amount", event.target.value)} placeholder="0.00" /></label><label className="form-field"><span>Payment method<em>*</em></span><select value={form.method} onChange={(event) => update("method", event.target.value)}>{["Credit Card", "Bank Transfer", "Cash", "Online", "Check"].map((method) => <option key={method}>{method}</option>)}</select></label><label className="form-field"><span>Payment date</span><input type="date" value={form.paidAt} onChange={(event) => update("paidAt", event.target.value)} /></label><label className="form-field"><span>Reference</span><input value={form.reference} onChange={(event) => update("reference", event.target.value)} placeholder="Auto-generated if empty" /></label><label className="form-field form-span-2"><span>Description</span><input value={form.description} onChange={(event) => update("description", event.target.value)} /></label></div>
       </>}
     </div><div className="modal-footer"><button type="button" className="button button-secondary" onClick={onClose}>Cancel</button><button className="button button-primary" disabled={saving || !outstanding.length}>{saving ? "Recording…" : "Record payment"}</button></div></form>
+  </Modal>;
+}
+
+function PaymentEditModal({ payment, onClose, onSaved }: { payment: PaymentData | null; onClose: () => void; onSaved: () => Promise<void> }) {
+  const [form, setForm] = useState({ amount: "", method: "", paidAt: "", reference: "", description: "" });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      if (payment) setForm({ amount: String(payment.amount), method: payment.method, paidAt: payment.paidAt, reference: payment.reference, description: payment.description });
+      setError("");
+    }, 0);
+    return () => window.clearTimeout(timeout);
+  }, [payment]);
+  const update = (key: keyof typeof form, value: string) => setForm(current => ({ ...current, [key]: value }));
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!payment) return;
+    setSaving(true); setError("");
+    try {
+      const response = await fetch(`/api/payments/${payment.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to update payment.");
+      await onSaved();
+    } catch (err) { setError(err instanceof Error ? err.message : "Unable to update payment."); }
+    finally { setSaving(false); }
+  };
+  return <Modal open={Boolean(payment)} onClose={onClose} title="Edit payment" description={payment ? `Update ${payment.reference} for ${payment.studentName}.` : "Update payment details."}>
+    <form onSubmit={submit}><div className="modal-body">
+      {error && <div className="inline-error">{error}</div>}
+      <div className="form-grid">
+        <label className="form-field"><span>Amount ($)<em>*</em></span><input required type="number" min="1" step="1" value={form.amount} onChange={event => update("amount", event.target.value)} /></label>
+        <label className="form-field"><span>Payment method<em>*</em></span><select value={form.method} onChange={event => update("method", event.target.value)}>{["Credit Card", "Bank Transfer", "Cash", "Online", "Check"].map(method => <option key={method}>{method}</option>)}</select></label>
+        <label className="form-field"><span>Payment date<em>*</em></span><input required type="date" value={form.paidAt} onChange={event => update("paidAt", event.target.value)} /></label>
+        <label className="form-field"><span>Reference</span><input value={form.reference} onChange={event => update("reference", event.target.value)} /></label>
+        <label className="form-field form-span-2"><span>Description</span><input value={form.description} onChange={event => update("description", event.target.value)} /></label>
+      </div>
+    </div><div className="modal-footer"><button type="button" className="button button-secondary" onClick={onClose}>Cancel</button><button className="button button-primary" disabled={saving}>{saving ? "Saving…" : "Save changes"}</button></div></form>
   </Modal>;
 }

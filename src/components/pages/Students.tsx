@@ -160,7 +160,7 @@ export function StudentFormModal({ open, student, onClose, onSaved }: { open: bo
     event.preventDefault();
     setSaving(true); setError("");
     try {
-      const response = await fetch(student ? `/api/students/${student.id}` : "/api/students", { method: student ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
+      const response = await fetch(student ? `/api/students/${student.id}` : "/api/students", { method: student ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(student ? (({ paidFees: _paidFees, ...values }) => values)(form) : form) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to save student.");
       onSaved(result);
@@ -193,7 +193,7 @@ export function StudentFormModal({ open, student, onClose, onSaved }: { open: bo
           <label className="form-field"><span>Guardian name</span><input value={form.guardianName} onChange={(event) => update("guardianName", event.target.value)} placeholder="Full name" /></label>
           <label className="form-field"><span>Guardian phone</span><input value={form.guardianPhone} onChange={(event) => update("guardianPhone", event.target.value)} placeholder="+1 (555) 000-0000" /></label>
           <label className="form-field"><span>Total fees ($)</span><input type="number" min="0" value={form.totalFees} onChange={(event) => update("totalFees", event.target.value)} /></label>
-          <label className="form-field"><span>Fees paid ($)</span><input type="number" min="0" value={form.paidFees} onChange={(event) => update("paidFees", event.target.value)} /></label>
+          <label className="form-field"><span>Fees paid ($)</span><input type="number" min="0" value={form.paidFees} onChange={(event) => update("paidFees", event.target.value)} readOnly={Boolean(student)} /></label>
           <label className="form-field form-span-2"><span>Notes</span><textarea rows={2} value={form.notes} onChange={(event) => update("notes", event.target.value)} placeholder="Any additional information…" /></label>
         </div>
       </div>

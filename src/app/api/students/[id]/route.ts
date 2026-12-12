@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { courses, enrollments, students } from "@/db/schema";
 import { logActivity } from "@/lib/data";
 import { authorize } from "@/lib/session";
+import { idParamSchema, studentUpdateSchema, readJson, validationError } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -34,36 +35,37 @@ export async function PATCH(request: Request, { params }: Context) {
   const { user, response } = await authorize(["admin"]);
   if (!user) return response;
   try {
-    const { id } = await params;
-    const body = await request.json();
-    const updates: Record<string, unknown> = {};
-    const fields = [
-      "firstName", "lastName", "email", "phone", "gender", "dateOfBirth", "grade", "section",
-      "status", "address", "guardianName", "guardianPhone", "enrollmentDate", "notes", "avatarColor",
-    ] as const;
-    fields.forEach((field) => {
-      if (body[field] !== undefined) updates[field] = typeof body[field] === "string" ? body[field].trim() : body[field];
+    const parsedId = idParamSchema.safeParse((await params).id);
+    if (!parsedId.success) return Response.json({ error: "Student not found." }, { status: 404 });
+    const parsed = studentUpdateSchema.safeParse(await readJson(request));
+    if (!parsed.success) return validationError(parsed.error);
+    const id = parsedId.data;
+    const updates = parsed.data;
+    const student = await db.transaction(async (tx) => {
+      const [current] = await tx.select().from(students).where(eq(students.id, id)).limit(1).for("update");
+      if (!current) return null;
+      const newTotal = updates.totalFees ?? current.totalFees;
+      if (current.paidFees > newTotal) throw new Error("Total fees cannot be lower than recorded payments.");
+      const [updated] = await tx.update(students).set(updates).where(eq(students.id, id)).returning();
+      return updated ?? null;
     });
-    if (body.totalFees !== undefined) updates.totalFees = Math.max(0, Number(body.totalFees) || 0);
-    if (body.paidFees !== undefined) updates.paidFees = Math.max(0, Number(body.paidFees) || 0);
-    if (!Object.keys(updates).length) return Response.json({ error: "No changes provided." }, { status: 400 });
-
-    const [student] = await db.update(students).set(updates).where(eq(students.id, Number(id))).returning();
     if (!student) return Response.json({ error: "Student not found." }, { status: 404 });
     await logActivity("student", "Student record updated", `${student.firstName} ${student.lastName}'s profile was updated.`);
     return Response.json({ ...student, createdAt: student.createdAt.toISOString() });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to update student.";
     const unique = message.includes("duplicate") || message.includes("unique");
-    return Response.json({ error: unique ? "This email is already in use." : message }, { status: unique ? 409 : 500 });
+    const balanceConflict = message === "Total fees cannot be lower than recorded payments.";
+    return Response.json({ error: unique ? "This email is already in use." : message }, { status: balanceConflict ? 400 : unique ? 409 : 500 });
   }
 }
 
 export async function DELETE(_request: Request, { params }: Context) {
   const { user, response } = await authorize(["admin"]);
   if (!user) return response;
-  const { id } = await params;
-  const [student] = await db.delete(students).where(eq(students.id, Number(id))).returning();
+  const parsedId = idParamSchema.safeParse((await params).id);
+  if (!parsedId.success) return Response.json({ error: "Student not found." }, { status: 404 });
+  const [student] = await db.delete(students).where(eq(students.id, parsedId.data)).returning();
   if (!student) return Response.json({ error: "Student not found." }, { status: 404 });
   await logActivity("student", "Student removed", `${student.firstName} ${student.lastName} was removed from the system.`);
   return Response.json({ success: true });

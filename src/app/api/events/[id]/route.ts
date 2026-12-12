@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { events } from "@/db/schema";
 import { logActivity } from "@/lib/data";
 import { authorize } from "@/lib/session";
+import { eventUpdateSchema, idParamSchema, readJson, validationError } from "@/lib/validation";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -10,14 +11,18 @@ export async function PATCH(request: Request, { params }: Context) {
   const { user, response } = await authorize(["admin"]);
   if (!user) return response;
   try {
-    const { id } = await params;
-    const body = await request.json();
-    const updates: Record<string, unknown> = {};
-    ["title", "description", "eventDate", "startTime", "endTime", "location", "category", "color"].forEach((field) => {
-      if (body[field] !== undefined) updates[field] = String(body[field]).trim();
-    });
-    if (!Object.keys(updates).length) return Response.json({ error: "No changes provided." }, { status: 400 });
-    const [event] = await db.update(events).set(updates).where(eq(events.id, Number(id))).returning();
+    const parsedId = idParamSchema.safeParse((await params).id);
+    if (!parsedId.success) return Response.json({ error: "Event not found." }, { status: 404 });
+    const parsed = eventUpdateSchema.safeParse(await readJson(request));
+    if (!parsed.success) return validationError(parsed.error);
+    const id = parsedId.data;
+    const updates = parsed.data;
+    const current = (await db.select().from(events).where(eq(events.id, id)).limit(1))[0];
+    if (!current) return Response.json({ error: "Event not found." }, { status: 404 });
+    const startTime = updates.startTime ?? current.startTime;
+    const endTime = updates.endTime ?? current.endTime;
+    if (startTime >= endTime) return Response.json({ error: "End time must be after start time." }, { status: 400 });
+    const [event] = await db.update(events).set(updates).where(eq(events.id, id)).returning();
     if (!event) return Response.json({ error: "Event not found." }, { status: 404 });
     await logActivity("event", "Event updated", `${event.title} details were updated.`);
     return Response.json({ ...event, createdAt: event.createdAt.toISOString() });
@@ -29,8 +34,9 @@ export async function PATCH(request: Request, { params }: Context) {
 export async function DELETE(_request: Request, { params }: Context) {
   const { user, response } = await authorize(["admin"]);
   if (!user) return response;
-  const { id } = await params;
-  const [event] = await db.delete(events).where(eq(events.id, Number(id))).returning();
+  const parsedId = idParamSchema.safeParse((await params).id);
+  if (!parsedId.success) return Response.json({ error: "Event not found." }, { status: 404 });
+  const [event] = await db.delete(events).where(eq(events.id, parsedId.data)).returning();
   if (!event) return Response.json({ error: "Event not found." }, { status: 404 });
   await logActivity("event", "Event removed", `${event.title} was removed from the calendar.`);
   return Response.json({ success: true });
