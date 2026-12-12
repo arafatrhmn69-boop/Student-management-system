@@ -1,13 +1,11 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
-import { ensureSeed } from "@/db/seed";
 import { getStudentPortal } from "@/lib/data";
 import { StudentApp } from "@/components/student/StudentApp";
 
 export const dynamic = "force-dynamic";
 
 export default async function StudentPage() {
-  await ensureSeed();
   const user = await getSession();
   if (!user) redirect("/login?next=/student");
   if (user.role !== "student") redirect(`/${user.role}`);

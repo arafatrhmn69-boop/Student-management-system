@@ -2,7 +2,6 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { authUsers } from "@/db/schema";
 import { verifyPassword } from "@/lib/password";
-import { ensureSeed } from "@/db/seed";
 import { isRole, roleLabel } from "@/lib/roles";
 import { startSession } from "@/lib/session";
 import { loginSchema, readJson, validationError } from "@/lib/validation";
@@ -17,8 +16,7 @@ export async function POST(request: Request) {
   const { email, password, role: requestedRole } = parsed.data;
 
   try {
-    await ensureSeed();
-    const [account] = await db
+      const [account] = await db
       .select()
       .from(authUsers)
       .where(eq(authUsers.email, email))

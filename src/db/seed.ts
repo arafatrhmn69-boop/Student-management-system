@@ -71,9 +71,6 @@ const courseProfiles = [
   ["Physical Education", "PE-100", "Coach Marcus Lee", "green", "Tue, Fri · 08:00", "Sports Complex", 48, 41],
 ] as const;
 
-const globalForSeed = globalThis as typeof globalThis & {
-  __northstarSeedPromise?: Promise<void>;
-};
 
 async function runSeed() {
   const [existingStudents, existingCourses] = await Promise.all([
@@ -267,10 +264,7 @@ async function runSeed() {
   ]);
 }
 
-/**
- * Keeps sign-in working for databases seeded before authentication existed:
- * demo accounts (and their enrollments/grades) are provisioned on demand.
- */
+/** Provisions demo-only accounts and supporting relations when explicitly seeding. */
 async function ensureAuthAccounts() {
   const accounts = await db.select().from(authUsers);
   const hasDemoLogins = ["admin@northstar.edu", "teacher@northstar.edu", "student@northstar.edu"].every(
@@ -386,15 +380,8 @@ async function ensureAuthAccounts() {
   }
 }
 
-export async function ensureSeed() {
-  if (!globalForSeed.__northstarSeedPromise) {
-    globalForSeed.__northstarSeedPromise = (async () => {
-      await runSeed();
-      await ensureAuthAccounts();
-    })().catch((error) => {
-      globalForSeed.__northstarSeedPromise = undefined;
-      throw error;
-    });
-  }
-  await globalForSeed.__northstarSeedPromise;
+/** Explicit demo seed entry point. Never call this from request handling. */
+export async function seedDemoData() {
+  await runSeed();
+  await ensureAuthAccounts();
 }

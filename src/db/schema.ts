@@ -1,6 +1,9 @@
+import { sql } from "drizzle-orm";
 import {
   date,
   integer,
+  check,
+  index,
   pgTable,
   serial,
   text,
@@ -33,7 +36,13 @@ export const students = pgTable(
     notes: text("notes").notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [uniqueIndex("students_student_id_idx").on(table.studentId)],
+  (table) => [
+    uniqueIndex("students_student_id_idx").on(table.studentId),
+    index("students_status_grade_idx").on(table.status, table.grade, table.id),
+    index("students_name_idx").on(table.lastName, table.firstName),
+    check("students_fees_nonnegative_check", sql`${table.totalFees} >= 0 AND ${table.paidFees} >= 0 AND ${table.paidFees} <= ${table.totalFees}`),
+    check("students_status_check", sql`${table.status} IN ('active', 'inactive', 'graduated', 'transferred')`),
+  ],
 );
 
 export const courses = pgTable("courses", {
@@ -51,7 +60,12 @@ export const courses = pgTable("courses", {
   status: varchar("status", { length: 20 }).notNull().default("active"),
   description: text("description").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (table) => [
+  index("courses_status_idx").on(table.status),
+  index("courses_instructor_email_idx").on(table.instructorEmail),
+  check("courses_capacity_check", sql`${table.capacity} > 0 AND ${table.credits} > 0`),
+  check("courses_status_check", sql`${table.status} IN ('active', 'inactive', 'archived')`),
+]);
 
 export const attendance = pgTable(
   "attendance",
@@ -69,11 +83,10 @@ export const attendance = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    uniqueIndex("attendance_unique_record_idx").on(
-      table.studentId,
-      table.courseId,
-      table.attendanceDate,
-    ),
+    uniqueIndex("attendance_unique_record_idx").on(table.studentId, table.courseId, table.attendanceDate),
+    index("attendance_course_date_idx").on(table.courseId, table.attendanceDate),
+    index("attendance_student_date_idx").on(table.studentId, table.attendanceDate),
+    check("attendance_status_check", sql`${table.status} IN ('present', 'late', 'absent', 'excused')`),
   ],
 );
 
@@ -89,7 +102,12 @@ export const payments = pgTable("payments", {
   paidAt: date("paid_at").notNull(),
   description: text("description").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (table) => [
+  index("payments_student_paid_idx").on(table.studentId, table.paidAt),
+  index("payments_paid_at_idx").on(table.paidAt),
+  check("payments_amount_positive_check", sql`${table.amount} > 0`),
+  check("payments_status_check", sql`${table.status} IN ('paid', 'partial', 'pending', 'refunded')`),
+]);
 
 export const events = pgTable("events", {
   id: serial("id").primaryKey(),
@@ -102,7 +120,10 @@ export const events = pgTable("events", {
   category: varchar("category", { length: 40 }).notNull(),
   color: varchar("color", { length: 24 }).notNull().default("violet"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (table) => [
+  index("events_date_idx").on(table.eventDate),
+  check("events_time_order_check", sql`${table.startTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${table.endTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${table.endTime} > ${table.startTime}`),
+]);
 
 export const activities = pgTable("activities", {
   id: serial("id").primaryKey(),
@@ -110,7 +131,7 @@ export const activities = pgTable("activities", {
   title: varchar("title", { length: 160 }).notNull(),
   description: text("description").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (table) => [index("activities_created_at_idx").on(table.createdAt)]);
 
 export const schoolSettings = pgTable("school_settings", {
   id: integer("id").primaryKey().default(1),
@@ -127,7 +148,10 @@ export const schoolSettings = pgTable("school_settings", {
   smsNotifications: integer("sms_notifications").notNull().default(0),
   weeklyReports: integer("weekly_reports").notNull().default(1),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (table) => [
+  check("school_settings_id_singleton_check", sql`${table.id} = 1`),
+  check("school_settings_ranges_check", sql`${table.attendanceThreshold} BETWEEN 0 AND 100 AND ${table.feeDueDay} BETWEEN 1 AND 31`),
+]);
 
 export type Student = typeof students.$inferSelect;
 export type Course = typeof courses.$inferSelect;
@@ -151,7 +175,12 @@ export const authUsers = pgTable(
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [uniqueIndex("auth_users_email_idx").on(table.email)],
+  (table) => [
+    uniqueIndex("auth_users_email_idx").on(table.email),
+    index("auth_users_role_status_idx").on(table.role, table.status),
+    check("auth_users_role_check", sql`${table.role} IN ('admin', 'teacher', 'student')`),
+    check("auth_users_status_check", sql`${table.status} IN ('active', 'inactive')`),
+  ],
 );
 
 export const enrollments = pgTable(
@@ -168,7 +197,11 @@ export const enrollments = pgTable(
     enrolledAt: date("enrolled_at").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [uniqueIndex("enrollments_unique_idx").on(table.studentId, table.courseId)],
+  (table) => [
+    uniqueIndex("enrollments_unique_idx").on(table.studentId, table.courseId),
+    index("enrollments_course_status_idx").on(table.courseId, table.status, table.studentId),
+    check("enrollments_status_check", sql`${table.status} IN ('enrolled', 'dropped', 'completed')`),
+  ],
 );
 
 export const grades = pgTable(
@@ -191,12 +224,10 @@ export const grades = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    uniqueIndex("grades_unique_idx").on(
-      table.studentId,
-      table.courseId,
-      table.assignment,
-      table.term,
-    ),
+    uniqueIndex("grades_unique_idx").on(table.studentId, table.courseId, table.assignment, table.term),
+    index("grades_course_term_idx").on(table.courseId, table.term),
+    index("grades_student_updated_idx").on(table.studentId, table.updatedAt),
+    check("grades_score_range_check", sql`${table.maxScore} > 0 AND ${table.score} >= 0 AND ${table.score} <= ${table.maxScore}`),
   ],
 );
 

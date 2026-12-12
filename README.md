@@ -56,9 +56,17 @@ npm run db:migrate            # apply drizzle migrations
 npm run dev                   # http://localhost:3000
 ```
 
-Demo data (students, courses, attendance history, enrollments, grades, and the logins above) is
-seeded automatically on first request. If an older database already contains students but no
-accounts, the demo accounts are provisioned on demand so sign-in still works.
+The application does not create or mutate demo data during login or page requests. To explicitly
+load demo records into the configured database, run:
+
+```bash
+SEED_DEMO_DATA=true npm run db:seed:demo
+```
+
+This command is opt-in and only seeds an initially empty student/course dataset; on a database with
+existing students it may provision demo accounts and missing demo enrollments/grades. Review the
+configured `DATABASE_URL` before running it, and do not run demo seeding against production data.
+Demo credentials are available only after their accounts have been explicitly seeded.
 
 ## Checks
 
