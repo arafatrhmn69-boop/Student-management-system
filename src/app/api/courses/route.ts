@@ -1,6 +1,6 @@
-import { and, asc, count, eq, ilike, or } from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray, or } from "drizzle-orm";
 import { db } from "@/db";
-import { courses } from "@/db/schema";
+import { courses, enrollments } from "@/db/schema";
 import { logActivity } from "@/lib/data";
 import { authorize } from "@/lib/session";
 import { courseQuerySchema, courseCreateSchema, queryObject, readJson, validationError } from "@/lib/validation";
@@ -16,9 +16,21 @@ export async function GET(request: Request) {
   const filters = [];
   if (search) filters.push(or(ilike(courses.name, `%${search}%`), ilike(courses.code, `%${search}%`), ilike(courses.instructor, `%${search}%`)));
   if (status) filters.push(eq(courses.status, status));
-  const rows = await db.select().from(courses).where(filters.length ? and(...filters) : undefined).orderBy(asc(courses.id));
-  const [total] = await db.select({ value: count() }).from(courses);
-  return Response.json({ data: rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() })), total: total?.value ?? 0 });
+  if (user.role === "teacher") {
+    filters.push(or(eq(courses.instructorEmail, user.email), eq(courses.instructor, user.name))!);
+  } else if (user.role === "student") {
+    if (!user.studentId) return Response.json({ data: [], total: 0 });
+    const enrolled = await db.select({ courseId: enrollments.courseId }).from(enrollments).where(and(eq(enrollments.studentId, user.studentId), eq(enrollments.status, "enrolled")));
+    const ids = enrolled.map((row) => row.courseId);
+    if (!ids.length) return Response.json({ data: [], total: 0 });
+    filters.push(inArray(courses.id, ids));
+  }
+  const where = filters.length ? and(...filters) : undefined;
+  const [rows, totals] = await Promise.all([
+    db.select().from(courses).where(where).orderBy(asc(courses.id)),
+    db.select({ value: count() }).from(courses).where(where),
+  ]);
+  return Response.json({ data: rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() })), total: totals[0]?.value ?? 0 });
 }
 
 export async function POST(request: Request) {

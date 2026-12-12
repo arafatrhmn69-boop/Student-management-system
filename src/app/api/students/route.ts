@@ -1,6 +1,6 @@
-import { and, count, desc, eq, ilike, or } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, or } from "drizzle-orm";
 import { db } from "@/db";
-import { students } from "@/db/schema";
+import { courses, enrollments, students } from "@/db/schema";
 import { logActivity } from "@/lib/data";
 import { authorize } from "@/lib/session";
 import { studentQuerySchema, studentCreateSchema, queryObject, readJson, validationError } from "@/lib/validation";
@@ -8,13 +8,28 @@ import { studentQuerySchema, studentCreateSchema, queryObject, readJson, validat
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const { user, response } = await authorize(["admin","teacher"]);
+  const { user, response } = await authorize(["admin","teacher","student"]);
   if (!user) return response;
   const parsedQuery = studentQuerySchema.safeParse(queryObject(request.url));
   if (!parsedQuery.success) return validationError(parsedQuery.error);
   const { search, grade, status, page, limit } = parsedQuery.data;
 
   const filters = [];
+  if (user.role === "student") {
+    if (!user.studentId) return Response.json({ data: [], total: 0, page, limit, totalPages: 0 });
+    filters.push(eq(students.id, user.studentId));
+  } else if (user.role === "teacher") {
+    const teacherCourses = await db.select({ id: courses.id }).from(courses).where(
+      or(eq(courses.instructorEmail, user.email), eq(courses.instructor, user.name)),
+    );
+    const courseIds = teacherCourses.map((course) => course.id);
+    const roster = courseIds.length
+      ? await db.select({ studentId: enrollments.studentId }).from(enrollments).where(and(inArray(enrollments.courseId, courseIds), eq(enrollments.status, "enrolled")))
+      : [];
+    const studentIds = [...new Set(roster.map((row) => row.studentId))];
+    if (!studentIds.length) return Response.json({ data: [], total: 0, page, limit, totalPages: 0 });
+    filters.push(inArray(students.id, studentIds));
+  }
   if (search) {
     filters.push(
       or(
@@ -34,8 +49,11 @@ export async function GET(request: Request) {
     db.select({ value: count() }).from(students).where(where),
   ]);
 
+  const data = user.role === "teacher"
+    ? rows.map(({ phone: _phone, address: _address, guardianName: _guardianName, guardianPhone: _guardianPhone, totalFees: _totalFees, paidFees: _paidFees, notes: _notes, ...student }) => ({ ...student, createdAt: student.createdAt.toISOString() }))
+    : rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
   return Response.json({
-    data: rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() })),
+    data,
     total: totals[0]?.value ?? 0,
     page,
     limit,
