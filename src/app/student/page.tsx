@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { getStudentPortal } from "@/lib/data";
 import { StudentApp } from "@/components/student/StudentApp";
+import { SignOutFallbackButton } from "@/components/auth/SignOutFallbackButton";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export default async function StudentPage() {
         <div className="panel student-missing">
           <h1>Your student record is missing</h1>
           <p>We could not find a student profile linked to {user.email}. Please contact the school office.</p>
-          <form action="/api/auth/logout" method="post"><button className="button button-primary">Sign out</button></form>
+          <SignOutFallbackButton />
         </div>
       </main>
     );

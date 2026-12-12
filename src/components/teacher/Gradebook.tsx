@@ -19,6 +19,7 @@ import type { CourseData } from "@/lib/types";
 import type { SessionUser } from "@/lib/roles";
 import { Avatar, EmptyState, Modal, PageHeading } from "@/components/ui";
 import { GorgeousLoader } from "@/components/ui/GorgeousLoader";
+import { apiUrl, authHeaders } from "@/lib/api";
 
 type GradeEntry = {
   id: number;
@@ -95,7 +96,7 @@ export function GradebookPage({
     setError("");
     try {
       const params = new URLSearchParams({ courseId, term });
-      const response = await fetch(`/api/teacher/grades?${params}`);
+      const response = await fetch(apiUrl(`/api/teacher/grades?${params}`), { headers: authHeaders() });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to load the gradebook.");
       setData(result);
@@ -129,7 +130,7 @@ export function GradebookPage({
   const removeGrade = async () => {
     if (!deleting) return;
     try {
-      const response = await fetch(`/api/teacher/grades?id=${deleting.entry.id}`, { method: "DELETE" });
+      const response = await fetch(apiUrl(`/api/teacher/grades/${deleting.entry.id}`), { method: "DELETE", headers: authHeaders() });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to remove grade.");
       notify("Grade removed.");
@@ -342,9 +343,9 @@ function GradeModal({
     setSaving(true);
     setError("");
     try {
-      const response = await fetch("/api/teacher/grades", {
+      const response = await fetch(apiUrl("/api/teacher/grades"), {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ courseId, studentId: row.id, assignment, score: Number(score), maxScore: Number(maxScore), term, feedback }),
       });
       const result = await response.json();

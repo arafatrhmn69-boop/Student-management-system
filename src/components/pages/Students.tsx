@@ -24,6 +24,7 @@ import {
 import type { DashboardData, StudentData } from "@/lib/types";
 import { Avatar, EmptyState, Modal, PageHeading, StatusBadge, formatCurrency, formatDate } from "@/components/ui";
 import { GorgeousLoader } from "@/components/ui/GorgeousLoader";
+import { apiUrl, authHeaders } from "@/lib/api";
 
 const emptyForm = {
   firstName: "", lastName: "", email: "", phone: "", gender: "Female", dateOfBirth: "2009-01-01",
@@ -72,7 +73,7 @@ export function StudentsPage({
       if (grade) params.set("grade", grade);
       if (status) params.set("status", status);
       try {
-        const response = await fetch(`/api/students?${params}`, { signal: controller.signal });
+        const response = await fetch(apiUrl(`/api/students?${params}`), { signal: controller.signal, headers: authHeaders() });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "Unable to load students.");
         setStudents(result.data);
@@ -170,7 +171,7 @@ export function StudentFormModal({ open, student, onClose, onSaved, notify }: { 
     event.preventDefault();
     setSaving(true); setError("");
     try {
-      const response = await fetch(student ? `/api/students/${student.id}` : "/api/students", { method: student ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(student ? (({ paidFees: _paidFees, ...values }) => values)(form) : form) });
+      const response = await fetch(apiUrl(student ? `/api/students/${student.id}` : "/api/students"), { method: student ? "PATCH" : "POST", headers: authHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(student ? (({ paidFees: _paidFees, ...values }) => values)(form) : form) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to save student.");
       onSaved(result);

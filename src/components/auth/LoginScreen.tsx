@@ -19,6 +19,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { DEMO_CREDENTIALS, roleLabel, type DemoCredential, type Role } from "@/lib/roles";
+import { apiUrl, setToken } from "@/lib/api";
 
 const roleMeta: Record<Role, { icon: typeof ShieldCheck; caption: string; tint: string }> = {
   admin: { icon: ShieldCheck, caption: "Run the school", tint: "role-admin" },
@@ -63,13 +64,14 @@ export function LoginScreen() {
     setError("");
     setNotice("");
     try {
-      const response = await fetch("/api/auth/login", {
+      const response = await fetch(apiUrl("/api/auth/login"), {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ email, password, role }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to sign in.");
+      if (result.token) setToken(result.token);
       const destination =
         nextPath && nextPath.startsWith(`/${result.user.role}`)
           ? nextPath

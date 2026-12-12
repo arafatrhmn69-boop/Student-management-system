@@ -6,11 +6,12 @@ import type { DashboardData, StudentData } from "@/lib/types";
 import { AttendanceBars, EnrollmentChart, GradeBars } from "@/components/charts";
 import { PageHeading, formatCurrency } from "@/components/ui";
 import { GorgeousLoader } from "@/components/ui/GorgeousLoader";
+import { apiUrl, authHeaders } from "@/lib/api";
 
 export function ReportsPage({ dashboard, notify }: { dashboard: DashboardData; notify: (message: string, type?: "success" | "error") => void }) {
   const [students, setStudents] = useState<StudentData[]>([]);
   const [loading, setLoading] = useState(true);
-  useEffect(() => { fetch("/api/students?limit=50").then((response) => response.json()).then((result) => { setStudents(result.data ?? []); setLoading(false); }); }, []);
+  useEffect(() => { fetch(apiUrl("/api/students?limit=50"), { headers: authHeaders() }).then((response) => response.json()).then((result) => { setStudents(result.data ?? []); setLoading(false); }).catch(() => setLoading(false)); }, []);
 
   const gradeRows = useMemo(() => ["Grade 9", "Grade 10", "Grade 11", "Grade 12"].map((grade) => {
     const rows = students.filter((student) => student.grade === grade);
