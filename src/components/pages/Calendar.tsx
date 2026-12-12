@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import type { EventData } from "@/lib/types";
-import { EmptyState, Modal, PageHeading, Spinner, formatDate } from "@/components/ui";
+import { EmptyState, Modal, PageHeading, formatDate } from "@/components/ui";
+import { GorgeousLoader } from "@/components/ui/GorgeousLoader";
 
 const emptyEvent = { title: "", description: "", eventDate: new Date().toISOString().slice(0, 10), startTime: "09:00", endTime: "10:00", location: "", category: "Academic", color: "violet" };
 
@@ -66,7 +67,7 @@ export function CalendarPage({
     <div className="calendar-layout">
       <section className="panel calendar-panel">
         <div className="calendar-header"><div><h2>{month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</h2><p>{events.filter((event) => { const date = new Date(`${event.eventDate}T12:00:00`); return date.getMonth() === month.getMonth() && date.getFullYear() === month.getFullYear(); }).length} scheduled events</p></div><div className="calendar-nav"><button className="button button-secondary button-sm" onClick={() => setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}>Today</button><button className="icon-button" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ChevronLeft size={18} /></button><button className="icon-button" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ChevronRight size={18} /></button></div></div>
-        {loading ? <Spinner label="Loading calendar" /> : <><div className="calendar-weekdays">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => <span key={day}>{day}</span>)}</div><div className="calendar-grid">{cells.map((date) => {
+        {loading ? <GorgeousLoader compact /> : <><div className="calendar-weekdays">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => <span key={day}>{day}</span>)}</div><div className="calendar-grid">{cells.map((date) => {
           const key = date.toISOString().slice(0, 10);
           const dayEvents = eventsByDate[key] ?? [];
           return <div key={key} className={`calendar-cell ${date.getMonth() !== month.getMonth() ? "outside-month" : ""} ${key === today ? "is-today" : ""}`} onDoubleClick={() => openAdd(key)}><div className="calendar-cell-top"><span>{date.getDate()}</span>{dayEvents.length > 0 && <small>{dayEvents.length}</small>}</div><div className="calendar-cell-events">{dayEvents.slice(0, 3).map((event) => <button key={event.id} className={`calendar-event event-${event.color}`} onClick={() => openEdit(event)}><i />{event.title}</button>)}{dayEvents.length > 3 && <span className="more-events">+{dayEvents.length - 3} more</span>}</div></div>;

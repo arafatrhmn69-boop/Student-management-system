@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { Check, ChevronDown, LoaderCircle, X } from "lucide-react";
+import { Check, ChevronDown, X } from "lucide-react";
 
 export function Avatar({
   name,
@@ -19,10 +19,6 @@ export function Avatar({
 export function StatusBadge({ status }: { status: string }) {
   const normalized = status.toLowerCase().replaceAll("_", " ");
   return <span className={`status-badge status-${normalized.replaceAll(" ", "-")}`}><span />{normalized}</span>;
-}
-
-export function Spinner({ label = "Loading" }: { label?: string }) {
-  return <div className="loading-state"><LoaderCircle className="spin" size={24} /><span>{label}…</span></div>;
 }
 
 export function Modal({

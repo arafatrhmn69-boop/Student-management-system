@@ -22,7 +22,8 @@ import {
   X,
 } from "lucide-react";
 import type { DashboardData, StudentData } from "@/lib/types";
-import { Avatar, EmptyState, Modal, PageHeading, Spinner, StatusBadge, formatCurrency, formatDate } from "@/components/ui";
+import { Avatar, EmptyState, Modal, PageHeading, StatusBadge, formatCurrency, formatDate } from "@/components/ui";
+import { GorgeousLoader } from "@/components/ui/GorgeousLoader";
 
 const emptyForm = {
   firstName: "", lastName: "", email: "", phone: "", gender: "Female", dateOfBirth: "2009-01-01",
@@ -117,7 +118,7 @@ export function StudentsPage({
         </div>
         {selected.length > 0 && <div className="bulk-bar"><span><Check size={15} />{selected.length} selected</span><button onClick={() => setConfirmBulkDelete(true)}><Trash2 size={14} />Delete selected</button><button onClick={() => setSelected([])}>Clear</button></div>}
         {error && <div className="inline-error">{error}</div>}
-        {loading ? <Spinner label="Loading students" /> : students.length === 0 ? <EmptyState icon={<Users size={26} />} title="No students found" description="Try adjusting your filters or add a new student." action={<button className="button button-secondary" onClick={resetFilters}>Clear filters</button>} /> : (
+        {loading ? <GorgeousLoader compact /> : students.length === 0 ? <EmptyState icon={<Users size={26} />} title="No students found" description="Try adjusting your filters or add a new student." action={<button className="button button-secondary" onClick={resetFilters}>Clear filters</button>} /> : (
           <div className="table-scroll">
             <table className="data-table students-table">
               <thead><tr><th className="checkbox-cell"><input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Select all students" /></th><th>Student</th><th>Contact</th><th>Class</th><th>Guardian</th><th>Fee status</th><th>Status</th><th className="actions-cell">Actions</th></tr></thead>
