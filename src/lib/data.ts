@@ -147,10 +147,9 @@ export function letterGrade(percentage: number | null) {
 /** Courses assigned to a teacher (matched on the instructor email or name). */
 export async function getTeacherWorkspace(email: string, name: string) {
   const today = new Date().toISOString().slice(0, 10);
-  const [courseRows, studentRows, attendanceRows, gradeRows, enrollmentRows, eventRows, activityRows] =
+  const [courseRows, attendanceRows, gradeRows, enrollmentRows, eventRows] =
     await Promise.all([
       db.select().from(courses).orderBy(asc(courses.id)),
-      db.select().from(students),
       db.select().from(attendance),
       db.select().from(grades),
       db.select().from(enrollments),
@@ -166,10 +165,10 @@ export async function getTeacherWorkspace(email: string, name: string) {
       course.instructor.toLowerCase() === normalizedName,
   );
   const assignedIds = new Set(assigned.map((course) => course.id));
-  const enrolledIds = new Set<number>(
-    enrollmentRows.filter((row) => assignedIds.has(row.courseId)).map((row) => row.studentId),
+  const assignedEnrollments = enrollmentRows.filter(
+    (row) => assignedIds.has(row.courseId) && row.status === "enrolled",
   );
-  const activeStudents = studentRows.filter((student) => student.status === "active").length;
+  const enrolledIds = new Set<number>(assignedEnrollments.map((row) => row.studentId));
 
   const courseSummaries = assigned.map((course) => {
     const courseAttendance = attendanceRows.filter((row) => row.courseId === course.id);
@@ -196,14 +195,14 @@ export async function getTeacherWorkspace(email: string, name: string) {
       status: course.status,
       description: course.description,
       createdAt: course.createdAt.toISOString(),
-      studentCount: enrolledIds.size || activeStudents,
+      studentCount: assignedEnrollments.filter((row) => row.courseId === course.id).length,
       attendanceRate: attendanceRateOf(courseAttendance),
       gradedCount: new Set(courseGrades.map((row) => row.studentId)).size,
       averageScore: average,
     };
   });
 
-  const rosterSize = enrolledIds.size || activeStudents;
+  const rosterSize = enrolledIds.size;
   const assignedAttendance = attendanceRows.filter((row) => assignedIds.has(row.courseId));
   const assignedGrades = gradeRows.filter((row) => assignedIds.has(row.courseId));
   const gradedStudents = new Set(assignedGrades.map((row) => row.studentId)).size;
@@ -225,13 +224,11 @@ export async function getTeacherWorkspace(email: string, name: string) {
         courseId: course.id,
         courseName: course.name,
         taken,
-        total: enrolledIds.size || activeStudents,
+        total: assignedEnrollments.filter((row) => row.courseId === course.id).length,
       };
     }),
-    recentActivity: activityRows.map((activity) => ({
-      ...activity,
-      createdAt: activity.createdAt.toISOString(),
-    })),
+    // Activity descriptions may contain records belonging to other students; do not expose globally scoped entries in teacher workspaces.
+    recentActivity: [],
     upcomingEvents: eventRows
       .filter((event) => event.eventDate >= today)
       .slice(0, 4)
@@ -352,9 +349,7 @@ export async function getStudentPortal(studentId: number) {
       .filter((event) => event.eventDate >= today)
       .slice(0, 6)
       .map((event) => ({ ...event, createdAt: event.createdAt.toISOString() })),
-    activities: activityRows.map((activity) => ({
-      ...activity,
-      createdAt: activity.createdAt.toISOString(),
-    })),
+    // Activity descriptions can include other students' details and are not scoped to this student.
+    activities: [],
   };
 }

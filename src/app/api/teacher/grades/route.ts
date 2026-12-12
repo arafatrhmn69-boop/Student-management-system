@@ -26,21 +26,25 @@ export async function GET(request: Request) {
   const courseId = Number(searchParams.get("courseId"));
   const term = searchParams.get("term") || "Term 1";
   const owned = await teacherCourses(user.email, user.name);
+  if (courseId && !owned.some((row) => row.id === courseId)) {
+    return Response.json({ error: "You can only access grades for your own courses." }, { status: 403 });
+  }
   const course = owned.find((row) => row.id === courseId) ?? owned[0];
   if (!course) {
     return Response.json({ error: "You do not have any assigned courses yet." }, { status: 404 });
   }
 
   const [enrolledRows, enrollmentRows, gradeRows, attendanceRows] = await Promise.all([
-    db.select().from(students).where(eq(students.status, "active")).orderBy(asc(students.firstName)),
-    db.select().from(enrollments).where(eq(enrollments.courseId, course.id)),
+    db.select({ id: students.id, studentId: students.studentId, firstName: students.firstName, lastName: students.lastName, email: students.email, grade: students.grade, section: students.section, avatarColor: students.avatarColor })
+      .from(students).innerJoin(enrollments, and(eq(enrollments.studentId, students.id), eq(enrollments.courseId, course.id), eq(enrollments.status, "enrolled")))
+      .where(eq(students.status, "active")).orderBy(asc(students.firstName)),
+    db.select().from(enrollments).where(and(eq(enrollments.courseId, course.id), eq(enrollments.status, "enrolled"))),
     db.select().from(grades).where(and(eq(grades.courseId, course.id), eq(grades.term, term))),
     db.select().from(attendance).where(eq(attendance.courseId, course.id)),
   ]);
 
   const enrolledIds = new Set(enrollmentRows.map((row) => row.studentId));
-  // Courses without explicit enrollments fall back to the whole active roster.
-  const roster = enrolledIds.size ? enrolledRows.filter((row) => enrolledIds.has(row.id)) : enrolledRows;
+  const roster = enrolledRows;
 
   const data = roster.map((student) => {
     const studentGrades = gradeRows.filter((row) => row.studentId === student.id);
@@ -113,6 +117,9 @@ export async function POST(request: Request) {
 
     const [student] = await db.select().from(students).where(eq(students.id, studentId)).limit(1);
     if (!student) return Response.json({ error: "Student not found." }, { status: 404 });
+    const [enrollment] = await db.select({ id: enrollments.id }).from(enrollments)
+      .where(and(eq(enrollments.studentId, studentId), eq(enrollments.courseId, courseId), eq(enrollments.status, "enrolled"))).limit(1);
+    if (!enrollment) return Response.json({ error: "Grades can only be recorded for students enrolled in this course." }, { status: 403 });
 
     const [saved] = await db
       .insert(grades)

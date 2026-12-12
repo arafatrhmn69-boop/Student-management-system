@@ -1,6 +1,6 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { attendance, courses, students } from "@/db/schema";
+import { attendance, courses, enrollments, students } from "@/db/schema";
 import { logActivity } from "@/lib/data";
 import { authorize } from "@/lib/session";
 import { attendanceQuerySchema, attendanceCreateSchema, queryObject, readJson, validationError } from "@/lib/validation";
@@ -55,6 +55,7 @@ export async function GET(request: Request) {
       note: attendance.note,
     })
     .from(students)
+    .innerJoin(enrollments, and(eq(enrollments.studentId, students.id), eq(enrollments.courseId, selectedCourseId), eq(enrollments.status, "enrolled")))
     .leftJoin(
       attendance,
       and(
@@ -93,6 +94,12 @@ export async function POST(request: Request) {
       if (!allowed) {
         return Response.json({ error: "You can only save attendance for your own courses." }, { status: 403 });
       }
+    }
+
+    const enrolled = await db.select({ studentId: enrollments.studentId }).from(enrollments)
+      .where(and(eq(enrollments.courseId, courseId), eq(enrollments.status, "enrolled"), inArray(enrollments.studentId, values.map((value) => value.studentId))));
+    if (enrolled.length !== new Set(values.map((value) => value.studentId)).size) {
+      return Response.json({ error: "Attendance can only be recorded for students enrolled in this course." }, { status: 403 });
     }
 
     await db.insert(attendance).values(values).onConflictDoUpdate({

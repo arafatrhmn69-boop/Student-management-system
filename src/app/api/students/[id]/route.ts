@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import { db } from "@/db";
-import { students } from "@/db/schema";
+import { courses, enrollments, students } from "@/db/schema";
 import { logActivity } from "@/lib/data";
 import { authorize } from "@/lib/session";
 
@@ -9,11 +9,24 @@ export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, { params }: Context) {
-  const { user, response } = await authorize(["admin","teacher"]);
+  const { user, response } = await authorize(["admin","teacher","student"]);
   if (!user) return response;
   const { id } = await params;
-  const [student] = await db.select().from(students).where(eq(students.id, Number(id))).limit(1);
+  const studentId = Number(id);
+  if (!Number.isSafeInteger(studentId) || studentId < 1) return Response.json({ error: "Student not found." }, { status: 404 });
+  if (user.role === "student" && user.studentId !== studentId) return Response.json({ error: "You can only view your own student record." }, { status: 403 });
+  if (user.role === "teacher") {
+    const assigned = await db.select({ id: courses.id }).from(courses).where(or(eq(courses.instructorEmail, user.email), eq(courses.instructor, user.name)));
+    const assignedIds = assigned.map((course) => course.id);
+    const [link] = assignedIds.length ? await db.select({ id: enrollments.id }).from(enrollments).where(and(eq(enrollments.studentId, studentId), eq(enrollments.status, "enrolled"), inArray(enrollments.courseId, assignedIds))).limit(1) : [];
+    if (!link) return Response.json({ error: "You can only view students enrolled in your courses." }, { status: 403 });
+  }
+  const [student] = await db.select().from(students).where(eq(students.id, studentId)).limit(1);
   if (!student) return Response.json({ error: "Student not found." }, { status: 404 });
+  if (user.role === "teacher") {
+    const { phone: _phone, address: _address, guardianName: _guardianName, guardianPhone: _guardianPhone, totalFees: _totalFees, paidFees: _paidFees, notes: _notes, ...visible } = student;
+    return Response.json({ ...visible, createdAt: student.createdAt.toISOString() });
+  }
   return Response.json({ ...student, createdAt: student.createdAt.toISOString() });
 }
 
