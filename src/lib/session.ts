@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { isRole, type Role, type SessionUser } from "@/lib/roles";
+import { hasRoleAccess } from "@/lib/access-control";
 import { SESSION_COOKIE, SESSION_MAX_AGE } from "@/lib/session-config";
 
 export { SESSION_COOKIE };
@@ -102,7 +103,7 @@ export async function authorize(
       response: Response.json({ error: "You need to sign in to continue." }, { status: 401 }),
     };
   }
-  if (roles && roles.length && !roles.includes(user.role)) {
+  if (roles && roles.length && !hasRoleAccess(user, roles)) {
     return {
       user: null,
       response: Response.json(
