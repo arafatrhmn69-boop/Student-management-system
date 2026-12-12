@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { and, count, desc, eq, ilike, inArray, or } from "drizzle-orm";
 import { db } from "@/db";
 import { courses, enrollments, students } from "@/db/schema";
@@ -79,12 +80,8 @@ export async function POST(request: Request) {
     const body = parsed.data;
     const { firstName, lastName, email, grade } = body;
 
-    const [totals] = await db.select({ value: count() }).from(students);
     const year = new Date().getFullYear();
-    let studentId = `STU-${year}-${String((totals?.value ?? 0) + 1).padStart(3, "0")}`;
-    const existing = await db.select({ id: students.id }).from(students).where(eq(students.studentId, studentId)).limit(1);
-    if (existing.length) studentId = `STU-${year}-${Date.now().toString().slice(-5)}`;
-
+    const studentId = `STU-${year}-${randomBytes(7).toString("hex").toUpperCase()}`;
     const today = new Date().toISOString().slice(0, 10);
     const [student] = await db
       .insert(students)

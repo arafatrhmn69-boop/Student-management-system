@@ -16,7 +16,7 @@ export async function PATCH(request: Request, { params }: Context) {
     ["name", "code", "instructor", "instructorEmail", "color", "schedule", "room", "status", "description"].forEach((field) => {
       if (body[field] !== undefined) updates[field] = String(body[field]).trim();
     });
-    ["credits", "capacity", "enrolled"].forEach((field) => {
+    ["credits", "capacity"].forEach((field) => {
       if (body[field] !== undefined) updates[field] = Math.max(0, Number(body[field]) || 0);
     });
     if (!Object.keys(updates).length) return Response.json({ error: "No changes provided." }, { status: 400 });

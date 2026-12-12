@@ -191,7 +191,7 @@ export async function getTeacherWorkspace(email: string, name: string) {
       schedule: course.schedule,
       room: course.room,
       capacity: course.capacity,
-      enrolled: course.enrolled,
+      enrolled: assignedEnrollments.filter((row) => row.courseId === course.id).length,
       status: course.status,
       description: course.description,
       createdAt: course.createdAt.toISOString(),

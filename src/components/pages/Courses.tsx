@@ -5,7 +5,7 @@ import { BookOpen, CalendarClock, ChevronDown, Clock3, GraduationCap, MapPin, Pe
 import type { CourseData } from "@/lib/types";
 import { EmptyState, Modal, PageHeading, Spinner, StatusBadge } from "@/components/ui";
 
-const emptyCourse = { name: "", code: "", instructor: "", instructorEmail: "", color: "violet", credits: "3", schedule: "", room: "", capacity: "40", enrolled: "0", status: "active", description: "" };
+const emptyCourse = { name: "", code: "", instructor: "", instructorEmail: "", color: "violet", credits: "3", schedule: "", room: "", capacity: "40", status: "active", description: "" };
 
 export function CoursesPage({ onChanged }: { onChanged: () => Promise<void> }) {
   const [courses, setCourses] = useState<CourseData[]>([]);
@@ -79,7 +79,7 @@ function CourseFormModal({ open, course, onClose, onSaved }: { open: boolean; co
   const [error, setError] = useState("");
   useEffect(() => {
     const timeout = window.setTimeout(() => {
-      if (course) setForm({ name: course.name, code: course.code, instructor: course.instructor, instructorEmail: course.instructorEmail, color: course.color, credits: String(course.credits), schedule: course.schedule, room: course.room, capacity: String(course.capacity), enrolled: String(course.enrolled), status: course.status, description: course.description });
+      if (course) setForm({ name: course.name, code: course.code, instructor: course.instructor, instructorEmail: course.instructorEmail, color: course.color, credits: String(course.credits), schedule: course.schedule, room: course.room, capacity: String(course.capacity), status: course.status, description: course.description });
       else setForm({ ...emptyCourse });
       setError("");
     }, 0);
@@ -108,7 +108,6 @@ function CourseFormModal({ open, course, onClose, onSaved }: { open: boolean; co
         <label className="form-field"><span>Schedule</span><input value={form.schedule} onChange={(event) => update("schedule", event.target.value)} placeholder="Mon, Wed · 09:00" /></label>
         <label className="form-field"><span>Room</span><input value={form.room} onChange={(event) => update("room", event.target.value)} placeholder="Room 204" /></label>
         <label className="form-field"><span>Capacity</span><input type="number" min="1" value={form.capacity} onChange={(event) => update("capacity", event.target.value)} /></label>
-        <label className="form-field"><span>Enrolled students</span><input type="number" min="0" value={form.enrolled} onChange={(event) => update("enrolled", event.target.value)} /></label>
         <label className="form-field"><span>Status</span><select value={form.status} onChange={(event) => update("status", event.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
         <label className="form-field"><span>Card color</span><select value={form.color} onChange={(event) => update("color", event.target.value)}><option value="violet">Violet</option><option value="blue">Blue</option><option value="green">Green</option><option value="amber">Amber</option><option value="rose">Rose</option><option value="cyan">Cyan</option></select></label>
         <label className="form-field form-span-2"><span>Description</span><textarea rows={3} value={form.description} onChange={(event) => update("description", event.target.value)} placeholder="Describe the course and learning outcomes…" /></label>
