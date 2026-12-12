@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { schoolSettings } from "@/db/schema";
 import { authorize } from "@/lib/session";
+import { settingsPatchSchema, readJson, validationError } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -17,14 +18,10 @@ export async function PATCH(request: Request) {
   const { user, response } = await authorize(["admin"]);
   if (!user) return response;
   try {
-    const body = await request.json();
-    const updates: Record<string, unknown> = { updatedAt: new Date() };
-    ["schoolName", "email", "phone", "address", "academicYear", "currency", "timezone"].forEach((field) => {
-      if (body[field] !== undefined) updates[field] = String(body[field]).trim();
-    });
-    ["attendanceThreshold", "feeDueDay", "emailNotifications", "smsNotifications", "weeklyReports"].forEach((field) => {
-      if (body[field] !== undefined) updates[field] = Number(body[field]) || 0;
-    });
+    const parsed = settingsPatchSchema.safeParse(await readJson(request));
+    if (!parsed.success) return validationError(parsed.error);
+    const body = parsed.data;
+    const updates: Record<string, unknown> = { ...body, updatedAt: new Date() };
     const [settings] = await db.insert(schoolSettings).values({ id: 1, ...updates }).onConflictDoUpdate({ target: schoolSettings.id, set: updates }).returning();
     return Response.json(settings);
   } catch (error) {

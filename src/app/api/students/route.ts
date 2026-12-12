@@ -3,18 +3,16 @@ import { db } from "@/db";
 import { students } from "@/db/schema";
 import { logActivity } from "@/lib/data";
 import { authorize } from "@/lib/session";
+import { studentQuerySchema, studentCreateSchema, queryObject, readJson, validationError } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   const { user, response } = await authorize(["admin","teacher"]);
   if (!user) return response;
-  const { searchParams } = new URL(request.url);
-  const search = searchParams.get("search")?.trim() ?? "";
-  const grade = searchParams.get("grade") ?? "";
-  const status = searchParams.get("status") ?? "";
-  const page = Math.max(1, Number(searchParams.get("page")) || 1);
-  const limit = Math.min(50, Math.max(1, Number(searchParams.get("limit")) || 8));
+  const parsedQuery = studentQuerySchema.safeParse(queryObject(request.url));
+  if (!parsedQuery.success) return validationError(parsedQuery.error);
+  const { search, grade, status, page, limit } = parsedQuery.data;
 
   const filters = [];
   if (search) {
@@ -58,14 +56,10 @@ export async function POST(request: Request) {
   const { user, response } = await authorize(["admin"]);
   if (!user) return response;
   try {
-    const body = await request.json();
-    const firstName = text(body.firstName);
-    const lastName = text(body.lastName);
-    const email = text(body.email).toLowerCase();
-    const grade = text(body.grade);
-    if (!firstName || !lastName || !email || !grade) {
-      return Response.json({ error: "First name, last name, email, and grade are required." }, { status: 400 });
-    }
+    const parsed = studentCreateSchema.safeParse(await readJson(request));
+    if (!parsed.success) return validationError(parsed.error);
+    const body = parsed.data;
+    const { firstName, lastName, email, grade } = body;
 
     const [totals] = await db.select({ value: count() }).from(students);
     const year = new Date().getFullYear();
@@ -81,20 +75,20 @@ export async function POST(request: Request) {
         firstName,
         lastName,
         email,
-        phone: text(body.phone, "+1 (555) 000-0000"),
-        gender: text(body.gender, "Female"),
-        dateOfBirth: text(body.dateOfBirth, "2009-01-01"),
+        phone: body.phone,
+        gender: body.gender,
+        dateOfBirth: body.dateOfBirth,
         grade,
-        section: text(body.section, "A"),
-        status: text(body.status, "active"),
-        address: text(body.address, "Address not provided"),
-        guardianName: text(body.guardianName, `${firstName}'s guardian`),
-        guardianPhone: text(body.guardianPhone, "+1 (555) 000-0000"),
-        enrollmentDate: text(body.enrollmentDate, today),
-        totalFees: number(body.totalFees, 1800),
-        paidFees: number(body.paidFees, 0),
+        section: body.section,
+        status: body.status,
+        address: body.address,
+        guardianName: body.guardianName || `${firstName}'s guardian`,
+        guardianPhone: body.guardianPhone,
+        enrollmentDate: body.enrollmentDate ?? today,
+        totalFees: body.totalFees,
+        paidFees: body.paidFees,
         avatarColor: ["violet", "blue", "green", "amber", "rose", "cyan"][Math.floor(Math.random() * 6)],
-        notes: text(body.notes),
+        notes: body.notes,
       })
       .returning();
 
