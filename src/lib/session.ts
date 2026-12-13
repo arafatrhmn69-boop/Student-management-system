@@ -1,11 +1,9 @@
+import { API_BASE } from "@/lib/api-base";
 import { cookies } from "next/headers";
 import { SESSION_COOKIE } from "@/lib/session-config";
-import type { SessionUser } from "@/lib/roles";
+import { isRole, type SessionUser } from "@/lib/roles";
 
 export { SESSION_COOKIE };
-
-const API_BASE =
-  (process.env.API_URL_INTERNAL || process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 
 type SessionResponse = { user: SessionUser | null };
 
@@ -25,11 +23,12 @@ export async function getSession(): Promise<SessionUser | null> {
         Authorization: `Bearer ${token}`,
       },
       cache: "no-store",
+      signal: AbortSignal.timeout(8_000),
     });
 
     if (!response.ok) return null;
     const data = (await response.json()) as SessionResponse;
-    return data.user ?? null;
+    return data.user && isRole(data.user.role) ? data.user : null;
   } catch {
     return null;
   }

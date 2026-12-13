@@ -1,15 +1,8 @@
 "use client";
 
-/**
- * Client-side helpers for calling the Laravel REST API.
- * The Laravel token is stored in the same cookie name the Next.js proxy already checks.
- */
+import { SESSION_COOKIE, SESSION_MAX_AGE } from "@/lib/session-config";
 
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://127.0.0.1:8000";
-
-export const SESSION_COOKIE = "northstar_session";
-const SESSION_MAX_AGE = 60 * 60 * 24 * 7; // seven days
+export { SESSION_COOKIE };
 
 export function getToken(): string | null {
   if (typeof document === "undefined") return null;
@@ -34,9 +27,7 @@ export function clearToken() {
 }
 
 export function apiUrl(path: string) {
-  return path.startsWith("http")
-    ? path
-    : `${API_BASE}${path.startsWith("/") ? "" : "/"}${path}`;
+  return path.startsWith("/") ? path : `/${path}`;
 }
 
 export function authHeaders(extra?: HeadersInit): Headers {

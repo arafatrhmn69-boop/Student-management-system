@@ -1,9 +1,7 @@
+import { API_BASE } from "@/lib/api-base";
 import { cookies } from "next/headers";
 import { SESSION_COOKIE } from "@/lib/session-config";
 import type { DashboardData, StudentPortal, TeacherWorkspace } from "@/lib/types";
-
-const API_BASE =
-  (process.env.API_URL_INTERNAL || process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 
 async function authHeaders(): Promise<Record<string, string>> {
   const store = await cookies();
@@ -17,6 +15,7 @@ async function serverGet<T>(path: string): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
     headers: await authHeaders(),
     cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
   });
 
   const text = await response.text();

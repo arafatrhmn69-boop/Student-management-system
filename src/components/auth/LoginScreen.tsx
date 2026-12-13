@@ -18,7 +18,7 @@ import {
   UserRound,
   Wand2,
 } from "lucide-react";
-import { DEMO_CREDENTIALS, roleLabel, type DemoCredential, type Role } from "@/lib/roles";
+import { DEMO_CREDENTIALS, isRole, roleLabel, type DemoCredential, type Role } from "@/lib/roles";
 import { apiUrl, setToken } from "@/lib/api";
 
 const roleMeta: Record<Role, { icon: typeof ShieldCheck; caption: string; tint: string }> = {
@@ -66,18 +66,19 @@ export function LoginScreen() {
     try {
       const response = await fetch(apiUrl("/api/auth/login"), {
         method: "POST",
+        signal: AbortSignal.timeout(15_000),
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ email, password, role }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to sign in.");
-      if (result.token) setToken(result.token);
+      if (!result.token || !isRole(result.user?.role)) throw new Error("Invalid sign-in response.");
+      setToken(result.token);
       const destination =
         nextPath && nextPath.startsWith(`/${result.user.role}`)
           ? nextPath
           : `/${result.user.role}`;
       router.replace(destination);
-      router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to sign in.");
       setPending(false);
