@@ -8,7 +8,7 @@ signed-in session.
 
 - **Frontend:** Next.js 16 (App Router), React 19, Tailwind CSS 4 (this repo root).
 - **Backend:** Laravel 11 REST API in [`/backend`](./backend) (PostgreSQL, Sanctum token auth).
-- The frontend calls the Laravel API via `NEXT_PUBLIC_API_URL` (defaults to `http://127.0.0.1:8000`).
+- The browser calls `/api/*` on Next.js, which forwards requests to Laravel using `API_URL_INTERNAL` or `NEXT_PUBLIC_API_URL` (defaults to `http://127.0.0.1:8000`).
 
 ## Roles & demo accounts
 

@@ -1,32 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE } from "@/lib/session-config";
 
-/**
- * Cookie-presence gate for the role dashboards. The signed token itself is verified
- * on the server (layouts and route handlers) — this only avoids rendering a dashboard
- * shell for visitors without a session.
- */
-const PROTECTED = ["/admin", "/teacher", "/student"];
-
+// Only gate dashboards. A cookie may be expired or revoked, so /login must
+// remain reachable when getSession() rejects it on / or a dashboard.
 export default function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-  const hasSession = Boolean(request.cookies.get(SESSION_COOKIE)?.value);
+  if (request.cookies.get(SESSION_COOKIE)?.value) return NextResponse.next();
 
-  if (PROTECTED.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
-    if (!hasSession) {
-      const loginUrl = new URL("/login", request.url);
-      loginUrl.searchParams.set("next", pathname);
-      return NextResponse.redirect(loginUrl);
-    }
-  }
-
-  if (pathname === "/login" && hasSession) {
-    return NextResponse.redirect(new URL("/", request.url));
-  }
-
-  return NextResponse.next();
+  const loginUrl = new URL("/login", request.url);
+  loginUrl.searchParams.set("next", request.nextUrl.pathname);
+  return NextResponse.redirect(loginUrl);
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/teacher/:path*", "/student/:path*", "/login"],
+  matcher: ["/admin/:path*", "/teacher/:path*", "/student/:path*"],
 };
