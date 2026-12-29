@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import type { EventData, StudentData, TeacherWorkspace, TeacherCourse } from "@/lib/types";
 import type { SessionUser } from "@/lib/roles";
+import { hasPermission } from "@/lib/permissions";
 import { DashboardShell, type NavItem, type ShellSearch } from "@/components/shell/DashboardShell";
 import { AttendancePage } from "@/components/pages/Attendance";
 import { CalendarPage } from "@/components/pages/Calendar";
@@ -138,6 +139,7 @@ export function TeacherApp({
             onChanged={refresh}
             notify={notify}
             allowedCourseIds={courseIds}
+            canManage={hasPermission(user, "can_manage_attendance")}
             eyebrow="Your classroom register"
             title="Take attendance"
             description="Mark today’s register for the courses assigned to you."
@@ -152,7 +154,13 @@ export function TeacherApp({
             onChanged={refresh}
           />
         )}
-        {page === "calendar" && <CalendarPage onChanged={refresh} notify={notify} readOnly />}
+        {page === "calendar" && (
+          <CalendarPage
+            onChanged={refresh}
+            notify={notify}
+            readOnly={!hasPermission(user, "can_manage_events")}
+          />
+        )}
       </DashboardShell>
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
     </>

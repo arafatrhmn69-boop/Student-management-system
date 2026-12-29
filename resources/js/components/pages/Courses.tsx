@@ -9,7 +9,15 @@ import { apiUrl, authHeaders } from "@/lib/api";
 
 const emptyCourse = { name: "", code: "", instructor: "", instructorEmail: "", color: "violet", credits: "3", schedule: "", room: "", capacity: "40", status: "active", description: "" };
 
-export function CoursesPage({ onChanged, notify }: { onChanged: () => Promise<void>; notify: (message: string, type?: "success" | "error") => void }) {
+export function CoursesPage({
+  onChanged,
+  notify,
+  canManage = true,
+}: {
+  onChanged: () => Promise<void>;
+  notify: (message: string, type?: "success" | "error") => void;
+  canManage?: boolean;
+}) {
   const [courses, setCourses] = useState<CourseData[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -53,7 +61,7 @@ export function CoursesPage({ onChanged, notify }: { onChanged: () => Promise<vo
   };
 
   return <div className="page-content">
-    <PageHeading eyebrow="Curriculum management" title="Courses" description="Organize your curriculum, instructors, schedules, and classroom capacity." actions={<button className="button button-primary" onClick={openAdd}><Plus size={17} />Add course</button>} />
+    <PageHeading eyebrow="Curriculum management" title="Courses" description="Organize your curriculum, instructors, schedules, and classroom capacity." actions={canManage ? <button className="button button-primary" onClick={openAdd}><Plus size={17} />Add course</button> : undefined} />
     <section className="mini-stat-grid">
       <article className="mini-stat"><span className="mini-stat-icon icon-violet"><BookOpen size={19} /></span><div><span>Active courses</span><strong>{courses.filter((course) => course.status === "active").length}</strong></div></article>
       <article className="mini-stat"><span className="mini-stat-icon icon-blue"><Users size={19} /></span><div><span>Total enrollments</span><strong>{enrollments}</strong></div></article>
@@ -62,16 +70,16 @@ export function CoursesPage({ onChanged, notify }: { onChanged: () => Promise<vo
     </section>
     <div className="section-toolbar"><div className="search-field"><Search size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search courses, codes, or instructors…" />{search && <button onClick={() => setSearch("")}><X size={14} /></button>}</div><div className="filter-select"><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">All courses</option><option value="active">Active</option><option value="inactive">Inactive</option></select><ChevronDown size={13} /></div></div>
     {error && <div className="inline-error">{error}</div>}
-    {loading ? <GorgeousLoader /> : courses.length === 0 ? <div className="panel"><EmptyState icon={<BookOpen size={26} />} title="No courses found" description="Create a course or adjust your search filters." action={<button className="button button-primary" onClick={openAdd}><Plus size={16} />Add course</button>} /></div> : <section className="course-grid">{courses.map((course) => {
+    {loading ? <GorgeousLoader /> : courses.length === 0 ? <div className="panel"><EmptyState icon={<BookOpen size={26} />} title="No courses found" description="Create a course or adjust your search filters." action={canManage ? <button className="button button-primary" onClick={openAdd}><Plus size={16} />Add course</button> : undefined} /></div> : <section className="course-grid">{courses.map((course) => {
       const percentage = course.capacity ? Math.min(100, Math.round((course.enrolled / course.capacity) * 100)) : 0;
       return <article className={`course-card course-${course.color}`} key={course.id}>
         <div className="course-color-bar" />
-        <div className="course-card-header"><span className="course-icon"><BookOpen size={20} /></span><div className="course-card-actions"><button onClick={() => openEdit(course)} aria-label="Edit course"><Pencil size={15} /></button><button className="danger-action" onClick={() => setDeleting(course)} aria-label="Delete course"><Trash2 size={15} /></button></div></div>
+        <div className="course-card-header"><span className="course-icon"><BookOpen size={20} /></span><div className="course-card-actions">{canManage && <><button onClick={() => openEdit(course)} aria-label="Edit course"><Pencil size={15} /></button><button className="danger-action" onClick={() => setDeleting(course)} aria-label="Delete course"><Trash2 size={15} /></button></>}</div></div>
         <div className="course-title"><span>{course.code}</span><h3>{course.name}</h3><StatusBadge status={course.status} /></div>
         <p className="course-description">{course.description}</p>
         <div className="course-meta"><span><UserRound size={14} />{course.instructor}</span><span><CalendarClock size={14} />{course.schedule}</span><span><MapPin size={14} />{course.room}</span></div>
         <div className="course-capacity"><div><span>Enrollment</span><strong>{course.enrolled} / {course.capacity} students</strong></div><div className="progress-track"><span style={{ width: `${percentage}%` }} /></div></div>
-        <div className="course-footer"><span>{course.credits} credits</span><button onClick={() => openEdit(course)}>View course details</button></div>
+        <div className="course-footer"><span>{course.credits} credits</span>{canManage && <button onClick={() => openEdit(course)}>View course details</button>}</div>
       </article>;
     })}</section>}
     <CourseFormModal open={formOpen} course={editing} onClose={() => setFormOpen(false)} notify={notify} onSaved={async () => { setFormOpen(false); await load(); await onChanged(); notify(editing ? "Course updated." : "Course created."); }} />

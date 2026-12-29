@@ -21,6 +21,7 @@ import {
   Search,
   Settings,
   Sparkles,
+  UserCog,
   UserRound,
   Users,
   Wallet,
@@ -174,6 +175,7 @@ export function DashboardShell<K extends string>({
       attendance: "attendance",
       course: "courses",
       student: "students",
+      user: "users",
     };
     const target = map[type];
     const item = nav.find((entry) => entry.key === target);
@@ -313,6 +315,7 @@ export function DashboardShell<K extends string>({
                           <span className={`activity-icon activity-${activity.type}`}>
                             {activity.type === "payment" ? <CreditCard size={15} />
                               : activity.type === "student" ? <UserRound size={15} />
+                              : activity.type === "user" ? <UserCog size={15} />
                               : activity.type === "course" ? <BookOpen size={15} />
                               : activity.type === "event" ? <CalendarDays size={15} />
                               : <CalendarCheck2 size={15} />}

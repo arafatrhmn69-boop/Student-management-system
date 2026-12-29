@@ -50,7 +50,20 @@ class AuthUser extends Authenticatable
         return $this->belongsTo(Student::class, 'student_id');
     }
 
-    public function toSessionUser(): array
+    public function isActive(): bool
+    {
+        return $this->status === 'active';
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === 'admin';
+    }
+
+    /**
+     * @param  array<int, string>  $permissions  Granted permission keys for this user.
+     */
+    public function toSessionUser(array $permissions = []): array
     {
         return [
             'id' => $this->id,
@@ -60,6 +73,8 @@ class AuthUser extends Authenticatable
             'title' => $this->title ?? '',
             'avatarColor' => $this->avatar_color ?? 'violet',
             'studentId' => $this->student_id,
+            'status' => $this->status,
+            'permissions' => array_values($permissions),
         ];
     }
 }

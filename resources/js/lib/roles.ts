@@ -11,6 +11,10 @@ export type SessionUser = {
   avatarColor: string;
   /** Linked student record for the student portal. */
   studentId: number | null;
+  /** Account status — inactive accounts are blocked from signing in. */
+  status?: "active" | "inactive" | string;
+  /** Permission keys granted to this user (admins implicitly have every key). */
+  permissions?: string[];
 };
 
 export type DemoCredential = {

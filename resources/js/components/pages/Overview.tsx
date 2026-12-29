@@ -48,12 +48,16 @@ export function Overview({
   onNavigate,
   onAddStudent,
   onExport,
+  canAdd = true,
+  canExport = true,
 }: {
   user: SessionUser;
   data: DashboardData;
   onNavigate: (page: PageKey) => void;
   onAddStudent: () => void;
   onExport: () => void;
+  canAdd?: boolean;
+  canExport?: boolean;
 }) {
   const { stats } = data;
   const cards = [
@@ -69,7 +73,7 @@ export function Overview({
         eyebrow="Academic year 2026–2027"
         title={`Good ${greeting()}, ${user.name.split(" ")[0]}`}
         description="Here’s what’s happening across your campus today."
-        actions={<><button className="button button-secondary" onClick={onExport}><Download size={16} />Export report</button><button className="button button-primary" onClick={onAddStudent}><Plus size={17} />Add student</button></>}
+        actions={<>{canExport && <button className="button button-secondary" onClick={onExport}><Download size={16} />Export report</button>}{canAdd && <button className="button button-primary" onClick={onAddStudent}><Plus size={17} />Add student</button>}</>}
       />
 
       <section className="kpi-grid">

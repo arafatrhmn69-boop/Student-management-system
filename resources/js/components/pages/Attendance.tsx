@@ -24,6 +24,7 @@ export function AttendancePage({
   onChanged,
   notify,
   allowedCourseIds,
+  canManage = true,
   eyebrow = "Daily classroom register",
   title = "Attendance",
   description = "Record and monitor student attendance across every course.",
@@ -31,6 +32,8 @@ export function AttendancePage({
   onChanged: () => Promise<void>;
   notify: (message: string, type?: "success" | "error") => void;
   allowedCourseIds?: number[];
+  /** False when the role lacks can_manage_attendance — register becomes read-only. */
+  canManage?: boolean;
   eyebrow?: string;
   title?: string;
   description?: string;
@@ -101,7 +104,7 @@ export function AttendancePage({
   };
 
   return <div className="page-content">
-    <PageHeading eyebrow={eyebrow} title={title} description={description} actions={<button className="button button-primary" onClick={save} disabled={saving || !dirty || !records.length}><Save size={16} />{saving ? "Saving…" : dirty ? "Save attendance" : "All changes saved"}</button>} />
+    <PageHeading eyebrow={eyebrow} title={title} description={description} actions={canManage ? <button className="button button-primary" onClick={save} disabled={saving || !dirty || !records.length}><Save size={16} />{saving ? "Saving…" : dirty ? "Save attendance" : "All changes saved"}</button> : <span className="readonly-chip"><ShieldCheck size={14} />View only</span>} />
     <section className="attendance-stat-grid">
       <article className="attendance-stat stat-present"><span><Check size={19} /></span><div><small>Present</small><strong>{counts.present}</strong></div><em>{records.length ? Math.round((counts.present / records.length) * 100) : 0}%</em></article>
       <article className="attendance-stat stat-late"><span><Clock3 size={19} /></span><div><small>Late</small><strong>{counts.late}</strong></div><em>{records.length ? Math.round((counts.late / records.length) * 100) : 0}%</em></article>
@@ -113,8 +116,8 @@ export function AttendancePage({
         <div className="date-navigator"><button onClick={() => shiftDate(-1)} aria-label="Previous day"><ChevronLeft size={17} /></button><label><CalendarDays size={16} /><input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label><button onClick={() => shiftDate(1)} aria-label="Next day"><ChevronRight size={17} /></button></div>
         <div className="attendance-filters"><div className="filter-select"><select value={courseId} onChange={(event) => setCourseId(event.target.value)} aria-label="Select course">{courses.map((course) => <option value={course.id} key={course.id}>{course.name}</option>)}</select><ChevronDown size={13} /></div><div className="filter-select"><select value={grade} onChange={(event) => setGrade(event.target.value)} aria-label="Select grade"><option value="">All grades</option>{["Grade 9", "Grade 10", "Grade 11", "Grade 12"].map((item) => <option key={item}>{item}</option>)}</select><ChevronDown size={13} /></div></div>
       </div>
-      <div className="register-subtoolbar"><div><h2>{courses.find((course) => String(course.id) === courseId)?.name ?? "Select a course"}</h2><span>{records.length} students · {new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</span></div><div className="register-actions"><div className="search-field search-small"><Users size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find student…" /></div><button className="button button-secondary button-sm" onClick={() => markAll("present")}><CheckCheck size={15} />Mark all present</button></div></div>
-      {loading ? <GorgeousLoader compact /> : filtered.length === 0 ? <EmptyState icon={<UserCheck size={26} />} title="No students in this register" description="Try a different grade or course filter." /> : <div className="table-scroll"><table className="data-table attendance-table"><thead><tr><th>Student</th><th>Class</th><th>Attendance status</th><th>Quick actions</th></tr></thead><tbody>{filtered.map((record) => <tr key={record.id}><td><div className="person-cell"><Avatar name={`${record.firstName} ${record.lastName}`} color={record.avatarColor} /><div><strong>{record.firstName} {record.lastName}</strong><span>{record.studentId}</span></div></div></td><td><span className="class-label">{record.grade} · {record.section}</span></td><td><div className="status-segmented">{["present", "late", "absent", "excused"].map((status) => <button key={status} className={`segment-${status} ${record.status === status ? "active" : ""}`} onClick={() => setStatus(record.id, status)}>{status === "present" && <Check size={13} />}{status === "late" && <Clock3 size={13} />}{status === "absent" && <X size={13} />}{status === "excused" && <ShieldCheck size={13} />}{status}</button>)}</div></td><td><button className="text-button" onClick={() => setStatus(record.id, record.status === "present" ? "absent" : "present")}>Toggle</button></td></tr>)}</tbody></table></div>}
+      <div className="register-subtoolbar"><div><h2>{courses.find((course) => String(course.id) === courseId)?.name ?? "Select a course"}</h2><span>{records.length} students · {new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</span></div><div className="register-actions"><div className="search-field search-small"><Users size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find student…" /></div>{canManage && <button className="button button-secondary button-sm" onClick={() => markAll("present")}><CheckCheck size={15} />Mark all present</button>}</div></div>
+      {loading ? <GorgeousLoader compact /> : filtered.length === 0 ? <EmptyState icon={<UserCheck size={26} />} title="No students in this register" description="Try a different grade or course filter." /> : <div className="table-scroll"><table className="data-table attendance-table"><thead><tr><th>Student</th><th>Class</th><th>Attendance status</th><th>Quick actions</th></tr></thead><tbody>{filtered.map((record) => <tr key={record.id}><td><div className="person-cell"><Avatar name={`${record.firstName} ${record.lastName}`} color={record.avatarColor} /><div><strong>{record.firstName} {record.lastName}</strong><span>{record.studentId}</span></div></div></td><td><span className="class-label">{record.grade} · {record.section}</span></td><td><div className="status-segmented">{["present", "late", "absent", "excused"].map((status) => <button key={status} className={`segment-${status} ${record.status === status ? "active" : ""}`} disabled={!canManage} onClick={() => setStatus(record.id, status)}>{status === "present" && <Check size={13} />}{status === "late" && <Clock3 size={13} />}{status === "absent" && <X size={13} />}{status === "excused" && <ShieldCheck size={13} />}{status}</button>)}</div></td><td>{canManage && <button className="text-button" onClick={() => setStatus(record.id, record.status === "present" ? "absent" : "present")}>Toggle</button>}</td></tr>)}</tbody></table></div>}
       <div className="register-footer"><span><ShieldCheck size={14} />Changes are saved securely to the student record.</span>{dirty && <strong>You have unsaved changes</strong>}</div>
     </section>
   </div>;

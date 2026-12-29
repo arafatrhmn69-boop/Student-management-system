@@ -14,7 +14,13 @@ type SettingsData = {
 
 const initial: SettingsData = { id: 1, schoolName: "Northstar Academy", email: "admin@northstar.edu", phone: "+1 (555) 100-2026", address: "128 Education Lane, Springfield", academicYear: "2026–2027", currency: "USD", timezone: "America/New_York", attendanceThreshold: 85, feeDueDay: 10, emailNotifications: 1, smsNotifications: 0, weeklyReports: 1, updatedAt: "" };
 
-export function SettingsPage({ notify }: { notify: (message: string, type?: "success" | "error") => void }) {
+export function SettingsPage({
+  notify,
+  canSave = true,
+}: {
+  notify: (message: string, type?: "success" | "error") => void;
+  canSave?: boolean;
+}) {
   const [settings, setSettings] = useState<SettingsData>(initial);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -46,7 +52,7 @@ export function SettingsPage({ notify }: { notify: (message: string, type?: "suc
           { key: "smsNotifications" as const, title: "SMS notifications", description: "Get urgent attendance and payment reminders by text.", icon: Bell },
           { key: "weeklyReports" as const, title: "Weekly summary reports", description: "A weekly digest of enrollment, attendance, and fees.", icon: Check },
         ].map((item) => { const Icon = item.icon; return <div className="toggle-row" key={item.key}><span className="toggle-icon"><Icon size={18} /></span><div><strong>{item.title}</strong><p>{item.description}</p></div><button type="button" role="switch" aria-checked={Boolean(settings[item.key])} className={`toggle-switch ${settings[item.key] ? "on" : ""}`} onClick={() => update(item.key, settings[item.key] ? 0 : 1)}><span /></button></div>; })}</div></>}
-        <div className="settings-footer"><span>Last updated {settings.updatedAt ? new Date(settings.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "never"}</span><button className="button button-primary" disabled={saving}><Save size={16} />{saving ? "Saving…" : "Save changes"}</button></div>
+        <div className="settings-footer"><span>Last updated {settings.updatedAt ? new Date(settings.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "never"}</span><button className="button button-primary" disabled={saving || !canSave} title={canSave ? undefined : "Your role cannot change school settings"}><Save size={16} />{saving ? "Saving…" : canSave ? "Save changes" : "Read only"}</button></div>
       </section>
     </form>
   </div>;

@@ -16,6 +16,21 @@ A unified **Laravel 11 + React (Vite)** school management application. Administr
 | Teacher | `teacher@northstar.edu` | `teacher123` | `/teacher`   |
 | Student | `student@northstar.edu` | `student123` | `/student`   |
 
+## Administration features
+
+- **User Management** (`Admin → User management`, under WORKSPACE) — create, edit, delete accounts,
+  reset passwords, and toggle Active/Inactive status over AJAX. Inactive accounts cannot sign in.
+- **Role & Permissions** (same page, second tab) — database-backed permission matrix per role with
+  instant-saving switches, enforced by Laravel middleware and reflected in the React UI.
+- **Inline student editing** — click a name, class, phone, or status cell in the Students table to
+  edit it in place; Enter/blur saves with a toast, Escape cancels.
+
+Full details (schema, endpoint list, permission matrix, upgrade steps, QA checklist):
+[`docs/user-management-and-permissions.md`](docs/user-management-and-permissions.md).
+
+Existing installations: run `php artisan migrate` and `php artisan db:seed --class=PermissionSeeder`
+before rebuilding the frontend with `npm run build`.
+
 ## Local Development
 
 ```bash
