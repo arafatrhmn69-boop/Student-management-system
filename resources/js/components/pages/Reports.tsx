@@ -8,7 +8,15 @@ import { PageHeading, formatCurrency } from "@/components/ui";
 import { GorgeousLoader } from "@/components/ui/GorgeousLoader";
 import { apiUrl, authHeaders } from "@/lib/api";
 
-export function ReportsPage({ dashboard, notify }: { dashboard: DashboardData; notify: (message: string, type?: "success" | "error") => void }) {
+export function ReportsPage({
+  dashboard,
+  notify,
+  canExport = true,
+}: {
+  dashboard: DashboardData;
+  notify: (message: string, type?: "success" | "error") => void;
+  canExport?: boolean;
+}) {
   const [students, setStudents] = useState<StudentData[]>([]);
   const [loading, setLoading] = useState(true);
   useEffect(() => { fetch(apiUrl("/api/students?limit=50"), { headers: authHeaders() }).then((response) => response.json()).then((result) => { setStudents(result.data ?? []); setLoading(false); }).catch(() => setLoading(false)); }, []);
@@ -30,7 +38,7 @@ export function ReportsPage({ dashboard, notify }: { dashboard: DashboardData; n
   };
 
   return <div className="page-content reports-page">
-    <PageHeading eyebrow="Analytics & insights" title="Reports" description="Turn campus data into clear, actionable academic and financial insights." actions={<><button className="button button-secondary" onClick={() => window.print()}><Printer size={16} />Print</button><button className="button button-primary" onClick={exportCsv}><Download size={16} />Export CSV</button></>} />
+    <PageHeading eyebrow="Analytics & insights" title="Reports" description="Turn campus data into clear, actionable academic and financial insights." actions={canExport ? <><button className="button button-secondary" onClick={() => window.print()}><Printer size={16} />Print</button><button className="button button-primary" onClick={exportCsv}><Download size={16} />Export CSV</button></> : undefined} />
     <section className="report-banner"><div><span><FileSpreadsheet size={22} /></span><div><strong>Academic year 2026–2027</strong><p>Live report generated from your school’s student, attendance, and fee records.</p></div></div><span className="report-status"><i />Data up to date</span></section>
     <section className="kpi-grid">
       <article className="kpi-card"><div className="kpi-top"><span className="kpi-icon icon-violet"><Users size={20} /></span></div><span className="kpi-label">Total enrollment</span><strong className="fee-kpi-value">{dashboard.stats.totalStudents}</strong><span className="kpi-note">{dashboard.stats.activeStudents} active students</span></article>
@@ -43,7 +51,7 @@ export function ReportsPage({ dashboard, notify }: { dashboard: DashboardData; n
       <article className="panel"><div className="panel-header"><div><h2>Weekly attendance</h2><p>Present students by day</p></div><span className="live-badge"><i />Live</span></div><AttendanceBars data={dashboard.attendanceTrend} /></article>
       <article className="panel"><div className="panel-header"><div><h2>Enrollment by grade</h2><p>Student distribution across grade levels</p></div></div><GradeBars data={dashboard.gradeDistribution} /></article>
       <article className="panel fee-report-panel"><div className="panel-header"><div><h2>Fee collection rate</h2><p>Current academic year</p></div></div><div className="fee-ring" style={{ background: `conic-gradient(#7c5cfc 0% ${dashboard.stats.feeCollectionRate}%, #eeedf5 ${dashboard.stats.feeCollectionRate}% 100%)` }}><div><strong>{dashboard.stats.feeCollectionRate}%</strong><span>collected</span></div></div><div className="fee-ring-legend"><span><i className="legend-dot dot-violet" />Collected<strong>{formatCurrency(dashboard.stats.collectedFees)}</strong></span><span><i className="legend-dot dot-gray" />Outstanding<strong>{formatCurrency(dashboard.stats.pendingFees)}</strong></span></div></article>
-      <article className="panel table-panel report-table-panel"><div className="panel-header"><div><h2>Grade-level summary</h2><p>Enrollment and fee performance by grade</p></div><button className="text-button" onClick={exportCsv}><Download size={14} />Download</button></div>{loading ? <GorgeousLoader compact /> : <div className="table-scroll"><table className="data-table"><thead><tr><th>Grade</th><th>Students</th><th>Total billed</th><th>Collected</th><th>Collection rate</th></tr></thead><tbody>{gradeRows.map((row) => <tr key={row.grade}><td><strong>{row.grade}</strong></td><td>{row.students}</td><td>{formatCurrency(row.billed)}</td><td>{formatCurrency(row.collected)}</td><td><div className="inline-progress"><div className="progress-track"><span style={{ width: `${row.rate}%` }} /></div><strong>{row.rate}%</strong></div></td></tr>)}</tbody></table></div>}</article>
+      <article className="panel table-panel report-table-panel"><div className="panel-header"><div><h2>Grade-level summary</h2><p>Enrollment and fee performance by grade</p></div>{canExport && <button className="text-button" onClick={exportCsv}><Download size={14} />Download</button>}</div>{loading ? <GorgeousLoader compact /> : <div className="table-scroll"><table className="data-table"><thead><tr><th>Grade</th><th>Students</th><th>Total billed</th><th>Collected</th><th>Collection rate</th></tr></thead><tbody>{gradeRows.map((row) => <tr key={row.grade}><td><strong>{row.grade}</strong></td><td>{row.students}</td><td>{formatCurrency(row.billed)}</td><td>{formatCurrency(row.collected)}</td><td><div className="inline-progress"><div className="progress-track"><span style={{ width: `${row.rate}%` }} /></div><strong>{row.rate}%</strong></div></td></tr>)}</tbody></table></div>}</article>
     </section>
   </div>;
 }

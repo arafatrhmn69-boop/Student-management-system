@@ -120,11 +120,8 @@ class StudentController extends Controller
 
     public function store(Request $request)
     {
-        $user = $request->user();
-        if ($user->role !== 'admin') {
-            return response()->json(['error' => 'Your role does not have access to this resource.'], 403);
-        }
-
+        // Authorization is handled by the route middleware:
+        // role:admin,teacher + permission:can_add_student.
         $validated = $request->validate([
             'firstName' => ['required', 'string', 'max:80'],
             'lastName' => ['required', 'string', 'max:80'],
@@ -251,14 +248,14 @@ class StudentController extends Controller
 
     public function update(Request $request, string $id)
     {
-        $user = $request->user();
-        if ($user->role !== 'admin') {
-            return response()->json(['error' => 'Your role does not have access to this resource.'], 403);
-        }
-
         $studentId = $this->parseId($id);
         if (! $studentId) {
             return response()->json(['error' => 'Student not found.'], 404);
+        }
+
+        $scopeError = $this->authorizeStudentWrite($request->user(), $studentId);
+        if ($scopeError) {
+            return $scopeError;
         }
 
         $validated = $request->validate([
@@ -346,14 +343,14 @@ class StudentController extends Controller
 
     public function destroy(Request $request, string $id)
     {
-        $user = $request->user();
-        if ($user->role !== 'admin') {
-            return response()->json(['error' => 'Your role does not have access to this resource.'], 403);
-        }
-
         $studentId = $this->parseId($id);
         if (! $studentId) {
             return response()->json(['error' => 'Student not found.'], 404);
+        }
+
+        $scopeError = $this->authorizeStudentWrite($request->user(), $studentId);
+        if ($scopeError) {
+            return $scopeError;
         }
 
         $student = Student::find($studentId);
@@ -367,6 +364,216 @@ class StudentController extends Controller
         $this->activityLogger->log('student', 'Student removed', "{$name} was removed from the system.");
 
         return response()->json(['success' => true]);
+    }
+
+    /**
+     * PATCH /api/students/{id}/inline-update
+     *
+     * Saves a single editable table cell (name, class, phone, status, ...)
+     * without a page reload. Used by the inline editing UI on the Students list.
+     */
+    public function inlineUpdate(Request $request, string $id)
+    {
+        $studentId = $this->parseId($id);
+        if (! $studentId) {
+            return response()->json(['error' => 'Student not found.'], 404);
+        }
+
+        $scopeError = $this->authorizeStudentWrite($request->user(), $studentId);
+        if ($scopeError) {
+            return $scopeError;
+        }
+
+        $validated = $request->validate([
+            'field' => ['required', 'string', Rule::in([
+                'name', 'firstName', 'lastName', 'email', 'phone', 'grade', 'section', 'status',
+                'guardianName', 'guardianPhone',
+            ])],
+            'value' => ['required', 'string', 'max:160'],
+        ]);
+
+        $field = (string) $validated['field'];
+        $raw = trim((string) $validated['value']);
+
+        if ($raw === '') {
+            return response()->json([
+                'error' => 'Invalid request data.',
+                'details' => [['path' => 'value', 'message' => 'This value cannot be empty.']],
+            ], 422);
+        }
+
+        $updates = [];
+
+        switch ($field) {
+            case 'name':
+                $parts = preg_split('/\s+/', $raw, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+                if (count($parts) < 2) {
+                    return response()->json([
+                        'error' => 'Invalid request data.',
+                        'details' => [['path' => 'value', 'message' => 'Enter both a first and last name.']],
+                    ], 422);
+                }
+                $firstName = (string) array_shift($parts);
+                $lastName = implode(' ', $parts);
+                if (mb_strlen($firstName) > 80 || mb_strlen($lastName) > 80) {
+                    return response()->json([
+                        'error' => 'Invalid request data.',
+                        'details' => [['path' => 'value', 'message' => 'Names must be 80 characters or fewer.']],
+                    ], 422);
+                }
+                $updates = ['first_name' => $firstName, 'last_name' => $lastName];
+                break;
+
+            case 'firstName':
+            case 'lastName':
+            case 'guardianName':
+                if (mb_strlen($raw) > 80) {
+                    return response()->json([
+                        'error' => 'Invalid request data.',
+                        'details' => [['path' => 'value', 'message' => 'This value must be 80 characters or fewer.']],
+                    ], 422);
+                }
+                $column = match ($field) {
+                    'firstName' => 'first_name',
+                    'lastName' => 'last_name',
+                    default => 'guardian_name',
+                };
+                $updates = [$column => $raw];
+                break;
+
+            case 'email':
+                $email = mb_strtolower($raw);
+                if (! filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 160) {
+                    return response()->json([
+                        'error' => 'Invalid request data.',
+                        'details' => [['path' => 'value', 'message' => 'Enter a valid email address.']],
+                    ], 422);
+                }
+                $updates = ['email' => $email];
+                break;
+
+            case 'status':
+                $status = strtolower($raw);
+                if (! in_array($status, ['active', 'inactive', 'graduated', 'transferred'], true)) {
+                    return response()->json([
+                        'error' => 'Invalid request data.',
+                        'details' => [['path' => 'value', 'message' => 'Choose a valid student status.']],
+                    ], 422);
+                }
+                $updates = ['status' => $status];
+                break;
+
+            case 'phone':
+            case 'guardianPhone':
+                if (mb_strlen($raw) > 32) {
+                    return response()->json([
+                        'error' => 'Invalid request data.',
+                        'details' => [['path' => 'value', 'message' => 'Phone numbers must be 32 characters or fewer.']],
+                    ], 422);
+                }
+                $updates = [($field === 'phone' ? 'phone' : 'guardian_phone') => $raw];
+                break;
+
+            case 'section':
+                if (mb_strlen($raw) > 20) {
+                    return response()->json([
+                        'error' => 'Invalid request data.',
+                        'details' => [['path' => 'value', 'message' => 'Sections must be 20 characters or fewer.']],
+                    ], 422);
+                }
+                $updates = ['section' => $raw];
+                break;
+
+            default: // grade
+                if (mb_strlen($raw) > 40) {
+                    return response()->json([
+                        'error' => 'Invalid request data.',
+                        'details' => [['path' => 'value', 'message' => 'Grades must be 40 characters or fewer.']],
+                    ], 422);
+                }
+                $updates = ['grade' => $raw];
+                break;
+        }
+
+        try {
+            $student = DB::transaction(function () use ($studentId, $updates) {
+                $current = Student::where('id', $studentId)->lockForUpdate()->first();
+                if (! $current) {
+                    return null;
+                }
+                $current->fill($updates);
+                $current->save();
+
+                return $current;
+            });
+        } catch (QueryException $e) {
+            $message = $e->getMessage();
+            $unique = str_contains($message, 'duplicate') || str_contains($message, 'unique') || str_contains($message, 'Unique');
+            if ($unique) {
+                return response()->json([
+                    'error' => 'Invalid request data.',
+                    'details' => [['path' => 'value', 'message' => 'This email is already in use.']],
+                ], 422);
+            }
+
+            return response()->json(['error' => 'Unable to save this change.'], 500);
+        }
+
+        if (! $student) {
+            return response()->json(['error' => 'Student not found.'], 404);
+        }
+
+        $this->activityLogger->log(
+            'student',
+            'Student record updated',
+            "{$student->first_name} {$student->last_name}'s {$this->inlineFieldLabel($field)} was updated inline.",
+        );
+
+        return response()->json($this->dashboardService->serializeStudent($student));
+    }
+
+    /**
+     * Admins may edit any student; teachers only students enrolled in their courses.
+     */
+    private function authorizeStudentWrite($user, int $studentId): ?\Illuminate\Http\JsonResponse
+    {
+        if ($user->role === 'admin') {
+            return null;
+        }
+
+        if ($user->role === 'teacher') {
+            $assignedCourseIds = Course::query()
+                ->where(function ($q) use ($user) {
+                    $q->where('instructor_email', $user->email)->orWhere('instructor', $user->name);
+                })
+                ->pluck('id');
+
+            $enrolled = $assignedCourseIds->isNotEmpty() && Enrollment::query()
+                ->where('student_id', $studentId)
+                ->whereIn('course_id', $assignedCourseIds)
+                ->where('status', 'enrolled')
+                ->exists();
+
+            if ($enrolled) {
+                return null;
+            }
+
+            return response()->json(['error' => 'You can only update students enrolled in your courses.'], 403);
+        }
+
+        return response()->json(['error' => 'Your role does not have access to this resource.'], 403);
+    }
+
+    private function inlineFieldLabel(string $field): string
+    {
+        return match ($field) {
+            'name' => 'name',
+            'firstName' => 'first name',
+            'lastName' => 'last name',
+            'guardianName' => 'guardian name',
+            'guardianPhone' => 'guardian phone',
+            default => $field,
+        };
     }
 
     private function parseId(string $id): ?int

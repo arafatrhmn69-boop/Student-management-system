@@ -118,12 +118,85 @@ export type DashboardData = {
 export type PageKey =
   | "overview"
   | "students"
+  | "users"
   | "courses"
   | "attendance"
   | "fees"
   | "calendar"
   | "reports"
   | "settings";
+
+/* ------------------------------------------------------------------ */
+/* User management & access control                                    */
+/* ------------------------------------------------------------------ */
+
+export type ManagedUserRole = "admin" | "teacher" | "student";
+
+export type ManagedUser = {
+  id: number;
+  name: string;
+  email: string;
+  role: ManagedUserRole;
+  title: string;
+  status: "active" | "inactive" | string;
+  avatarColor: string;
+  studentId: number | null;
+  isSelf: boolean;
+  lastLoginAt: string | null;
+  createdAt: string | null;
+};
+
+export type UserCounts = {
+  all: number;
+  admin: number;
+  teacher: number;
+  student: number;
+  active: number;
+  inactive: number;
+};
+
+export type UsersResponse = {
+  data: ManagedUser[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  counts: UserCounts;
+};
+
+export type PermissionCatalogItem = {
+  key: string;
+  label: string;
+  description: string;
+  group: string;
+  sortOrder: number;
+  /** Locked to the Administrator role (shown for transparency). */
+  adminOnly?: boolean;
+};
+
+export type RolePermissionEntry = {
+  role: ManagedUserRole;
+  label: string;
+  locked: boolean;
+  permissions: Record<string, boolean>;
+};
+
+export type PermissionMatrixResponse = {
+  permissions: PermissionCatalogItem[];
+  roles: RolePermissionEntry[];
+};
+
+export type InlineStudentField =
+  | "name"
+  | "firstName"
+  | "lastName"
+  | "email"
+  | "phone"
+  | "grade"
+  | "section"
+  | "status"
+  | "guardianName"
+  | "guardianPhone";
 
 export type GradeData = {
   id: number;

@@ -8,6 +8,7 @@ import {
   CalendarDays,
   LayoutDashboard,
   Trash2,
+  UserCog,
   Users,
   Wallet,
 } from "lucide-react";
@@ -22,8 +23,10 @@ import { FeesPage } from "@/components/pages/Fees";
 import { CalendarPage } from "@/components/pages/Calendar";
 import { ReportsPage } from "@/components/pages/Reports";
 import { SettingsPage } from "@/components/pages/Settings";
+import { UserManagementPage } from "@/components/pages/UserManagement";
 import { Avatar, Modal, Toast } from "@/components/ui";
 import { apiUrl, authHeaders } from "@/lib/api";
+import { hasPermission } from "@/lib/permissions";
 
 const navigation: NavItem<PageKey>[] = [
   { key: "overview", label: "Overview", icon: LayoutDashboard },
@@ -33,11 +36,13 @@ const navigation: NavItem<PageKey>[] = [
   { key: "fees", label: "Fees & payments", icon: Wallet },
   { key: "calendar", label: "Calendar", icon: CalendarDays },
   { key: "reports", label: "Reports", icon: BarChart3 },
+  { key: "users", label: "User management", icon: UserCog },
 ];
 
 const pageTitles: Record<PageKey, string> = {
-  overview: "Overview", students: "Students", courses: "Courses", attendance: "Attendance",
-  fees: "Fees & payments", calendar: "Calendar", reports: "Reports", settings: "Settings",
+  overview: "Overview", students: "Students", users: "User management", courses: "Courses",
+  attendance: "Attendance", fees: "Fees & payments", calendar: "Calendar", reports: "Reports",
+  settings: "Settings",
 };
 
 export function StudentManagementApp({
@@ -63,6 +68,18 @@ export function StudentManagementApp({
     (message: string, type: "success" | "error" = "success") => setToast({ message, type }),
     [],
   );
+
+  // Permission gate — mirrors the API middleware so unauthorized controls stay hidden.
+  const can = useCallback(
+    (permission: Parameters<typeof hasPermission>[1]) => hasPermission(user, permission),
+    [user],
+  );
+  const canViewUsers = can("can_manage_users");
+  const visibleNavigation = navigation.filter((item) => {
+    if (item.key === "users") return hasPermission(user, "can_manage_users");
+    if (item.key === "reports") return hasPermission(user, "can_view_reports");
+    return true;
+  });
   const refreshDashboard = useCallback(async () => {
     try {
       const response = await fetch(apiUrl("/api/dashboard"), { headers: authHeaders() });
@@ -143,7 +160,7 @@ export function StudentManagementApp({
     <>
       <DashboardShell
         user={user}
-        nav={navigation.map((item) => item.key === "students" ? { ...item, badge: dashboard.stats.totalStudents } : item)}
+        nav={visibleNavigation.map((item) => item.key === "students" ? { ...item, badge: dashboard.stats.totalStudents } : item)}
         activePage={page}
         onNavigate={navigate}
         pageTitle={pageTitles[page]}
@@ -156,20 +173,50 @@ export function StudentManagementApp({
           { icon: <Users size={19} />, title: "Manage students", copy: "Add profiles, update records, and track enrollment from the Students page." },
           { icon: <CalendarCheck2 size={19} />, title: "Take attendance", copy: "Select a course and date, mark each student, then save the register." },
           { icon: <Wallet size={19} />, title: "Record payments", copy: "Open Fees & payments to apply payments and download receipts." },
+          { icon: <UserCog size={19} />, title: "Manage access", copy: "Create accounts and tune each role's permissions under User management." },
         ]}
       >
-        {page === "overview" && <Overview user={user} data={dashboard} onNavigate={navigate} onAddStudent={openAddStudent} onExport={exportStudents} />}
-        {page === "students" && <StudentsPage key={studentRefresh} dashboard={dashboard} onAdd={openAddStudent} onEdit={openEditStudent} onView={setViewingStudent} onDelete={setDeletingStudent} onBulkDelete={bulkDeleteStudents} onExport={exportStudents} notify={notify} />}
-        {page === "courses" && <CoursesPage onChanged={refreshDashboard} notify={notify} />}
-        {page === "attendance" && <AttendancePage onChanged={refreshDashboard} notify={notify} />}
-        {page === "fees" && <FeesPage dashboard={dashboard} onChanged={refreshDashboard} notify={notify} />}
-        {page === "calendar" && <CalendarPage onChanged={refreshDashboard} notify={notify} />}
-        {page === "reports" && <ReportsPage dashboard={dashboard} notify={notify} />}
-        {page === "settings" && <SettingsPage notify={notify} />}
+        {page === "overview" && (
+          <Overview
+            user={user}
+            data={dashboard}
+            onNavigate={navigate}
+            onAddStudent={openAddStudent}
+            onExport={exportStudents}
+            canAdd={can("can_add_student")}
+            canExport={can("can_view_reports")}
+          />
+        )}
+        {page === "students" && (
+          <StudentsPage
+            key={studentRefresh}
+            dashboard={dashboard}
+            onAdd={openAddStudent}
+            onEdit={openEditStudent}
+            onView={setViewingStudent}
+            onDelete={setDeletingStudent}
+            onBulkDelete={bulkDeleteStudents}
+            onExport={exportStudents}
+            notify={notify}
+            canAdd={can("can_add_student")}
+            canEdit={can("can_edit_student")}
+            canDelete={can("can_delete_student")}
+            onInlineSaved={() => { void refreshDashboard(); }}
+          />
+        )}
+        {page === "users" && (canViewUsers
+          ? <UserManagementPage currentUser={user} notify={notify} />
+          : <div className="page-content"><div className="panel"><div className="empty-state"><h3>No access</h3><p>Your role cannot manage user accounts.</p></div></div></div>)}
+        {page === "courses" && <CoursesPage onChanged={refreshDashboard} notify={notify} canManage={can("can_manage_courses")} />}
+        {page === "attendance" && <AttendancePage onChanged={refreshDashboard} notify={notify} canManage={can("can_manage_attendance")} />}
+        {page === "fees" && <FeesPage dashboard={dashboard} onChanged={refreshDashboard} notify={notify} canManage={can("can_manage_fees")} />}
+        {page === "calendar" && <CalendarPage onChanged={refreshDashboard} notify={notify} readOnly={!can("can_manage_events")} />}
+        {page === "reports" && <ReportsPage dashboard={dashboard} notify={notify} canExport={can("can_view_reports")} />}
+        {page === "settings" && <SettingsPage notify={notify} canSave={can("can_manage_settings")} />}
       </DashboardShell>
 
       <StudentFormModal open={studentFormOpen} student={editingStudent} onClose={() => { setStudentFormOpen(false); setEditingStudent(null); }} onSaved={studentSaved} notify={notify} />
-      <StudentDetailModal student={viewingStudent} onClose={() => setViewingStudent(null)} onEdit={openEditStudent} />
+      <StudentDetailModal student={viewingStudent} onClose={() => setViewingStudent(null)} onEdit={openEditStudent} canEdit={can("can_edit_student")} />
       <Modal open={Boolean(deletingStudent)} onClose={() => setDeletingStudent(null)} title="Delete student?" description="This action permanently removes the student record.">
         <div className="modal-body">
           <div className="delete-student-preview">

@@ -7,7 +7,17 @@ import { EmptyState, Modal, PageHeading, StatusBadge, formatCurrency, formatDate
 import { GorgeousLoader } from "@/components/ui/GorgeousLoader";
 import { apiUrl, authHeaders } from "@/lib/api";
 
-export function FeesPage({ dashboard, onChanged, notify }: { dashboard: DashboardData; onChanged: () => Promise<void>; notify: (message: string, type?: "success" | "error") => void }) {
+export function FeesPage({
+  dashboard,
+  onChanged,
+  notify,
+  canManage = true,
+}: {
+  dashboard: DashboardData;
+  onChanged: () => Promise<void>;
+  notify: (message: string, type?: "success" | "error") => void;
+  canManage?: boolean;
+}) {
   const [payments, setPayments] = useState<PaymentData[]>([]);
   const [students, setStudents] = useState<StudentData[]>([]);
   const [loading, setLoading] = useState(true);
@@ -65,7 +75,7 @@ export function FeesPage({ dashboard, onChanged, notify }: { dashboard: Dashboar
   };
 
   return <div className="page-content">
-    <PageHeading eyebrow="Finance dashboard" title="Fees & payments" description="Track tuition collection, outstanding balances, and payment history." actions={<button className="button button-primary" onClick={() => setFormOpen(true)}><Plus size={17} />Record payment</button>} />
+    <PageHeading eyebrow="Finance dashboard" title="Fees & payments" description="Track tuition collection, outstanding balances, and payment history." actions={canManage ? <button className="button button-primary" onClick={() => setFormOpen(true)}><Plus size={17} />Record payment</button> : undefined} />
     <section className="kpi-grid fee-kpi-grid">{stats.map((stat) => { const Icon = stat.icon; return <article className="kpi-card" key={stat.label}><div className="kpi-top"><span className={`kpi-icon icon-${stat.color}`}><Icon size={20} /></span></div><span className="kpi-label">{stat.label}</span><strong className="fee-kpi-value">{stat.value}</strong><span className="kpi-note">{stat.note}</span></article>; })}</section>
     <section className="fee-insight-grid">
       <article className="panel collection-panel"><div className="panel-header"><div><h2>Fee collection</h2><p>Academic year 2026–2027</p></div><span className="collection-percent">{dashboard.stats.feeCollectionRate}%</span></div><div className="collection-progress"><div className="progress-track"><span style={{ width: `${dashboard.stats.feeCollectionRate}%` }} /></div><div><span><i className="legend-dot dot-violet" />Collected <strong>{formatCurrency(dashboard.stats.collectedFees)}</strong></span><span><i className="legend-dot dot-gray" />Outstanding <strong>{formatCurrency(dashboard.stats.pendingFees)}</strong></span></div></div></article>
@@ -74,7 +84,7 @@ export function FeesPage({ dashboard, onChanged, notify }: { dashboard: Dashboar
     <section className="panel table-panel">
       <div className="table-toolbar"><div className="toolbar-left"><div className="search-field"><Search size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search payments…" />{search && <button onClick={() => setSearch("")}><X size={14} /></button>}</div><div className="filter-select"><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">All payments</option><option value="paid">Paid</option><option value="partial">Partial</option></select><ChevronDown size={13} /></div></div><span className="result-count">{filtered.length} transactions</span></div>
       {error && <div className="inline-error">{error}</div>}
-      {loading ? <GorgeousLoader compact /> : filtered.length === 0 ? <EmptyState icon={<CreditCard size={26} />} title="No payments found" description="Record a payment or adjust your search filters." /> : <div className="table-scroll"><table className="data-table"><thead><tr><th>Student</th><th>Reference</th><th>Date</th><th>Method</th><th>Amount</th><th>Status</th><th>Receipt</th><th>Actions</th></tr></thead><tbody>{filtered.map((payment) => <tr key={payment.id}><td><div className="person-cell"><span className="payment-avatar"><CreditCard size={16} /></span><div><strong>{payment.studentName}</strong><span>{payment.studentCode}</span></div></div></td><td><span className="reference-label">{payment.reference}</span></td><td className="muted-cell">{formatDate(payment.paidAt)}</td><td><span className="method-label">{payment.method}</span></td><td><strong className="amount-label">{formatCurrency(payment.amount)}</strong></td><td><StatusBadge status={payment.status} /></td><td><button className="icon-button subtle" onClick={() => downloadReceipt(payment)} aria-label="Download receipt"><Download size={16} /></button></td><td><div className="row-actions"><button onClick={() => setEditing(payment)} aria-label="Edit payment"><Pencil size={15} /></button><button className="danger-action" onClick={() => setDeleting(payment)} aria-label="Delete payment"><Trash2 size={15} /></button></div></td></tr>)}</tbody></table></div>}
+      {loading ? <GorgeousLoader compact /> : filtered.length === 0 ? <EmptyState icon={<CreditCard size={26} />} title="No payments found" description="Record a payment or adjust your search filters." /> : <div className="table-scroll"><table className="data-table"><thead><tr><th>Student</th><th>Reference</th><th>Date</th><th>Method</th><th>Amount</th><th>Status</th><th>Receipt</th><th>Actions</th></tr></thead><tbody>{filtered.map((payment) => <tr key={payment.id}><td><div className="person-cell"><span className="payment-avatar"><CreditCard size={16} /></span><div><strong>{payment.studentName}</strong><span>{payment.studentCode}</span></div></div></td><td><span className="reference-label">{payment.reference}</span></td><td className="muted-cell">{formatDate(payment.paidAt)}</td><td><span className="method-label">{payment.method}</span></td><td><strong className="amount-label">{formatCurrency(payment.amount)}</strong></td><td><StatusBadge status={payment.status} /></td><td><button className="icon-button subtle" onClick={() => downloadReceipt(payment)} aria-label="Download receipt"><Download size={16} /></button></td><td><div className="row-actions">{canManage && <><button onClick={() => setEditing(payment)} aria-label="Edit payment"><Pencil size={15} /></button><button className="danger-action" onClick={() => setDeleting(payment)} aria-label="Delete payment"><Trash2 size={15} /></button></>}</div></td></tr>)}</tbody></table></div>}
     </section>
     <PaymentFormModal open={formOpen} students={students} onClose={() => setFormOpen(false)} notify={notify} onSaved={async () => { setFormOpen(false); await load(); await onChanged(); notify("Payment recorded successfully."); }} />
     <PaymentEditModal payment={editing} onClose={() => setEditing(null)} notify={notify} onSaved={async () => { setEditing(null); await load(); await onChanged(); notify("Payment updated and balance adjusted."); }} />
